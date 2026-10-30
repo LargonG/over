@@ -21,5 +21,7 @@ struct Transform {
     glm::vec3 Backward(SpaceSettings&) const noexcept;
     glm::vec3 Right(SpaceSettings&) const noexcept;
     glm::vec3 Left(SpaceSettings&) const noexcept;
+
+    glm::mat4 Matrix(SpaceSettings&) const noexcept;
 };
 }    // namespace owlet::d3

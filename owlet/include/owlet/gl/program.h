@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+#include <glm/glm.hpp>
+
 namespace owlet::gl {
 
 struct Shader;
@@ -56,11 +58,14 @@ struct Program : Object<ProgramId> {
     Program& UpdateUniform(int32 location, float x, float y, float z, float w);
     Program& UpdateUniform(int32 location, int32 count, int32 size, const float* data);
 
+    // why? Why I create update uniform for EACH parameter count?
     Program& UpdateUniform(int32 location, int32 a);
     Program& UpdateUniform(int32 location, int32 a, int32 b);
     Program& UpdateUniform(int32 location, int32 a, int32 b, int32 c);
     Program& UpdateUniform(int32 location, int32 a, int32 b, int32 c, int32 d);
     Program& UpdateUniform(int32 location, int32 count, int32 size, const int32* data);
+
+    Program& UpdateUniform(int32 location, bool transpose, glm::mat4 data);
 
     // GLuint is NOT SUPPORTED
 

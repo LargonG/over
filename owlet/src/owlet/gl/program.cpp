@@ -10,6 +10,9 @@
 #include <owlet/gl/shader.h>
 #include <owlet/types.h>
 
+#include <glm/glm.hpp>
+#include <glm/gtc/type_ptr.hpp>
+
 namespace owlet::gl {
 Program::Program(Context* gl, ProgramAllocator* alloc)
     : Object(gl, [](Context* gl) { return gl->DefaultProgramAllocator(); }, alloc) {}
@@ -34,6 +37,7 @@ void Program::Link() {
     auto* gl = GL();
 
     gl->LinkProgram(RawId());
+    debug::GLCheckError(gl);
 }
 
 void Program::Attach(Shader& shader) {
@@ -208,6 +212,15 @@ Program& Program::UpdateUniform(int32 location, int32 count, int32 size, const i
             gl->ProgramUniform4iv(RawId(), glocation, gcount, gdata);
             break;
     }
+    debug::GLCheckError(gl);
+
+    return *this;
+}
+
+Program& Program::UpdateUniform(int32 location, bool transpose, glm::mat4 data) {
+    auto* gl = GL();
+
+    gl->ProgramUniformMatrix4fv(RawId(), static_cast<GLint>(location), 1, transpose, glm::value_ptr(data));
     debug::GLCheckError(gl);
 
     return *this;

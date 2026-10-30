@@ -9,6 +9,8 @@
 #include <owlet/gl/program.h>
 #include <owlet/types.h>
 
+#include <glm/glm.hpp>
+
 namespace owlet::gl {
 
 struct Material {
@@ -41,6 +43,8 @@ struct Material {
     Material& UpdateUniform(const std::string& name, int32 a, int32 b, int32 c, int32 d);
     Material& UpdateUniform(const std::string& name, int32 count, int32 size, const int32* data);
 
+    Material& UpdateUniform(const std::string& name, glm::mat4 matrix);
+
   private:
     Uniform UniformOrNull(const std::string& name);
 
@@ -52,7 +56,7 @@ struct Material {
 
         auto uni = UniformOrNull(name);
 
-        debug::Assert(uni.uniform.location == -1 || uni.uniform.type == type);
+        debug::Assert(uni.uniform.location != -1 && uni.uniform.type == type);
 
         m_program->UpdateUniform(uni.uniform.location, std::forward<Args>(args)...);
         return *this;

@@ -51,4 +51,8 @@ inline InternalLogger* DefaultLogger(std::optional<InternalLogger*> val = {}) {
 
     return logger;
 }
+
+inline void Log(const std::string& msg, Level level = Level::Error) {
+    return DefaultLogger()->Log(level, msg);
+}
 }    // namespace owlet::debug

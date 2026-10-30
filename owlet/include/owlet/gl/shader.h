@@ -35,7 +35,7 @@ struct SimpleShaderAllocator : ShaderAllocator {
 
 struct Shader : Object<ShaderId> {
   public:
-    enum Parameter : GLenum {
+    enum class Parameter : GLenum {
         Type = GL_SHADER_TYPE,
         DeleteStatus = GL_DELETE_STATUS,
         CompileStatus = GL_COMPILE_STATUS,
@@ -46,7 +46,10 @@ struct Shader : Object<ShaderId> {
     static GLint GetParameter(Context* gl, ShaderId id, Shader::Parameter param);
 
   public:
-    void Sources(std::span<std::string> sources);
+    void Sources(std::span<const std::string> sources);
+    void Sources(std::initializer_list<std::string> sources) {
+        return Sources(std::span<const std::string>(sources.begin(), sources.end()));
+    }
 
     std::span<std::string_view> Sources();
 

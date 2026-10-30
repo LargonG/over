@@ -30,10 +30,6 @@ struct Camera {
     float Fov() const noexcept { return m_fov; }
 
   private:
-    void UpdateViewMatrix() const noexcept;
-    void UpdateProjectionMatrix() const noexcept;
-    void UpdateViewProjectionMatrix() const noexcept;
-
     SpaceSettings* m_st;
 
     float m_aspect_ratio;
@@ -42,13 +38,5 @@ struct Camera {
     glm::vec3 m_position;
     glm::vec3 m_target;
     glm::vec2 m_clip;    // near, far
-
-    mutable glm::mat4 m_view;    // cached
-    mutable bool m_view_updated;
-
-    mutable glm::mat4 m_projection;    // cached
-    mutable bool m_projection_updated;
-
-    mutable glm::mat4 m_view_projection;
 };
 }    // namespace owlet::d3

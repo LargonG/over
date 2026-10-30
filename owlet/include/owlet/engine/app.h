@@ -37,13 +37,16 @@ struct App {
             if (lx == x && ly == y) {
                 return false;
             }
+            auto res = m_initialized;
             Update(x, y);
-            return true;
+            return res;
         }
 
         void Update(float x, float y) {
             m_last_x = x;
             m_last_y = y;
+
+            m_initialized = true;
         }
 
         std::tuple<float, float> Last() { return {m_last_x, m_last_y}; }
@@ -51,6 +54,7 @@ struct App {
       private:
         float m_last_x = 0.0f;
         float m_last_y = 0.0f;
+        bool m_initialized = false;
     };
 
   public:
@@ -150,13 +154,14 @@ struct App {
             for (const auto& window : m_windows) {
                 static_cast<Impl*>(this)->Update(window.GL(), dt);
             }
-            for (auto& window : m_windows) {
-                window.SwapBuffers();
-            }
 
             auto scene = m_scenes_manager.GetActive();
             if (scene) {
                 scene->Update(dt);
+            }
+
+            for (auto& window : m_windows) {
+                window.SwapBuffers();
             }
 
             auto end_time = std::chrono::high_resolution_clock::now();

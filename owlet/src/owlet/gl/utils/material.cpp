@@ -18,7 +18,8 @@ Material::Material(Program& program) : m_program(), m_uniforms() {
 
 Material& Material::Track(const std::string& name, bool required) {
     std::string sname = std::string(name);
-    debug::Require(!(required && !m_uniforms.contains(name)), "Name is required, but not found");
+    debug::Require(!(required && !m_uniforms.contains(name)),
+                   fmt::format("Name `{}` is required, but not found", name));
 
     m_uniforms.at(sname).required = required;
 
@@ -35,21 +36,22 @@ Material& Material::Refresh() {
     auto uniforms = m_program->ActiveUniforms();
 
     // copy!
-    auto previous = m_uniforms;
-    m_uniforms.clear();
+    hashmap<std::string, Uniform> next;
 
     for (usize i = 0; i < uniforms.size(); i++) {
-        bool required = previous.contains(uniforms[i].name) && previous.at(uniforms[i].name).required;
-        m_uniforms[uniforms[i].name] = {
+        bool required = m_uniforms.contains(uniforms[i].name) && m_uniforms.at(uniforms[i].name).required;
+        next[uniforms[i].name] = {
             .uniform = uniforms[i],
             .required = required,
         };
-        previous.erase(uniforms[i].name);
+        m_uniforms[uniforms[i].name].required = false;
     }
 
-    for (const auto& [key, value] : previous) {
+    for (const auto& [key, value] : m_uniforms) {
         debug::Assert(!value.required, "Required uniform not found in new program");
     }
+
+    m_uniforms = std::move(next);
 
     return *this;
 }
@@ -116,6 +118,10 @@ Material& Material::UpdateUniform(const std::string& name, int32 count, int32 si
             return UpdateUniformT(name, GL_INT_VEC4, count, size, data);
     }
     debug::Unreachable(fmt::format("Unexpected size: {}", size));
+}
+
+Material& Material::UpdateUniform(const std::string& name, glm::mat4 matrix) {
+    return UpdateUniformT(name, GL_FLOAT_MAT4, false, matrix);
 }
 
 owlet::gl::Material::Uniform Material::UniformOrNull(const std::string& name) {

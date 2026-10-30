@@ -8,6 +8,8 @@
 namespace example {
 using namespace owlet;
 
+struct ExampleSceneImplementation;
+
 struct ExampleScene : engine::Scene {
     ExampleScene(gl::Context* gl);
     // Inherited via Scene
@@ -15,12 +17,10 @@ struct ExampleScene : engine::Scene {
     void Unload() override;
 
     void Update(float dt) override;
+    void OnInput(int32 key_code, int32 scan_code, int32 key_action, int32 key_mode) override;
     void OnCursorPositionChanged(float delta_x, float delta_y);
 
   protected:
-    d3::SpaceSettings m_settings;
-    d3::Camera m_camera;
-    d3::Transform m_camera_transform;
-    controllers::FpvController m_controller;
+    std::unique_ptr<ExampleSceneImplementation> m_impl;
 };
 }    // namespace example

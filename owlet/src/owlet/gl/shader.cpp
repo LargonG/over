@@ -72,7 +72,7 @@ static auto CStyle(std::span<std::string> values) {
     return std::make_tuple(strs, lens);
 }
 
-void Shader::Sources(std::span<std::string> sources) {
+void Shader::Sources(std::span<const std::string> sources) {
     m_sources.clear();
     m_sources.reserve(sources.size());
     std::copy(sources.begin(), sources.end(), std::back_inserter(m_sources));

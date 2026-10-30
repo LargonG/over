@@ -24,10 +24,14 @@ App::App() : engine::App<App>() {
             .default_program_allocator = std::make_unique<gl::SimpleProgramAllocator>(),
         });
 
+    glfwSetInputMode(MainWindow().Raw(), GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+
     Scenes().Add(std::make_unique<ExampleScene>(MainWindow().GL()));
 }
 
-void App::Update(gl::Context* gl, float dt) {}
+void App::Update(gl::Context* gl, float dt) {
+    gl->Clear(GL_COLOR_BUFFER_BIT);
+}
 void App::OnError(int32 err_code, std::string_view description) {
     fmt::println("error: {}, {}", err_code, description);
 }

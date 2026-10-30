@@ -9,6 +9,6 @@ void Run() {
     app->Run();
 }
 
-WLT_DEF_EMPTY_CALLBACKS
+WL_DEF_EMPTY_CALLBACKS
 
 }    // namespace owlet

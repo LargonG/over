@@ -10,7 +10,7 @@ struct FpvController {
     FpvController(float forward_speed, float side_speed, float backward_speed, float sensitivity,
                   d3::Transform* transform, d3::Camera* camera);
 
-    void Move(glm::vec2 position_direction, glm::vec2 rotation_direction);
+    void Move(glm::vec2 position_direction, glm::vec2 rotation_direction, float dt);
 
   private:
     d3::Transform* m_transform;
@@ -20,5 +20,7 @@ struct FpvController {
     float m_side_speed;
     float m_backward_speed;
     float m_sensitivity;
+
+    glm::vec3 m_tmp;
 };
 }    // namespace owlet::controllers

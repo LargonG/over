@@ -4,7 +4,7 @@
 
 #include <exception>
 
-#define WLT_DEF_EMPTY_CALLBACKS                           \
+#define WL_DEF_EMPTY_CALLBACKS                            \
     void ExceptionCallback(std::exception& e) noexcept {} \
     void UnknownExceptionCallback() noexcept {}           \
     void ExitCallback() {}
