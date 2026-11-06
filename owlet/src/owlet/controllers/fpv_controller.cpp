@@ -21,14 +21,11 @@ FpvController::FpvController(float forward_speed, float side_speed, float backwa
 }
 
 void FpvController::Move(glm::vec2 position_direction, glm::vec2 rotation_direction, float dt) {
-    auto pos_dir = glm::length2(position_direction) == 0 ? glm::zero<glm::vec3>() : glm::normalize(position_direction);
-    auto rot_dir = rotation_direction;
+    // Change rotation
+    float d_pitch = rotation_direction.y / 2.0f;
+    float d_yaw = -rotation_direction.x / 2.0f * m_camera->AspectRatio();
 
-    float d_pitch = rot_dir.y / 2.0f;
-    float d_yaw = -rot_dir.x / 2.0f * m_camera->AspectRatio();
-
-    auto dw = glm::vec3(d_pitch, d_yaw, 0) * m_camera->Fov() * m_sensitivity;
-    m_tmp += dw;
+    m_tmp += glm::vec3(d_pitch, d_yaw, 0) * m_camera->Fov() * m_sensitivity;
 
     float fpi = glm::pi<float>();
     float border = fpi * 4.0f / 9.0f;
@@ -38,8 +35,11 @@ void FpvController::Move(glm::vec2 position_direction, glm::vec2 rotation_direct
 
     m_transform->rotation = glm::quat(m_tmp);
 
+    // Change position
+    position_direction =
+        glm::length2(position_direction) == 0 ? glm::zero<glm::vec3>() : glm::normalize(position_direction);
     auto first = m_transform->Forward(m_camera->Space());
-    if (pos_dir.x > 0) {
+    if (position_direction.x > 0) {
         first *= m_forward_speed;
     } else {
         first *= m_backward_speed;
@@ -47,17 +47,13 @@ void FpvController::Move(glm::vec2 position_direction, glm::vec2 rotation_direct
 
     auto second = m_transform->Right(m_camera->Space()) * m_side_speed;
 
-    first *= pos_dir.x;
-    second *= pos_dir.y;
+    first *= position_direction.x;
+    second *= position_direction.y;
 
     m_transform->position += (first + second) * dt;
     m_camera->SetPosition(m_transform->position);
 
-    auto angle = glm::eulerAngles(m_transform->rotation);
-    // fmt::println("angle: {:f} {:f} {:f}", angle.x, angle.y, angle.z);
-
-    fmt::println("{:.2f}, {:.2f}, {:.2f}", m_tmp.x, m_tmp.y, m_tmp.z);
-
+    // Change camera view target
     m_camera->SetTarget(m_transform->position + m_transform->Forward(m_camera->Space()));
 }
 

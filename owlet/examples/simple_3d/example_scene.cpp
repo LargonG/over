@@ -23,7 +23,7 @@ struct ExampleSceneImplementation {
           m_camera(owlet::d3::Camera(16.f / 9.f, glm::vec3(0), glm::vec3(0), glm::radians(45.0f), 0.01f, 100.0f,
                                      m_settings)),
           m_camera_transform(),
-          m_controller(10.f, 5.f, 2.f, 2.5f, &m_camera_transform, &m_camera),
+          m_controller(10.f, 5.f, 2.f, 2 * 90.0f / 45.0f, &m_camera_transform, &m_camera),
           m_movement(glm::zero<glm::vec2>()),
           m_rotation_movement(glm::zero<glm::vec2>()),
           m_vertex_shader(gl),
