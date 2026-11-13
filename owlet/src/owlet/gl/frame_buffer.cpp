@@ -96,4 +96,37 @@ bool FrameBuffer::IsValid(GLenum target) {
     return result == GL_FRAMEBUFFER_COMPLETE;
 }
 
+FrameBufferId SimpleFrameBufferAllocator::Alloc(Context* gl) {
+    GLuint id = 0;
+
+    gl->CreateFramebuffers(1, &id);
+    debug::GLCheckError(gl);
+
+    return FrameBufferId(id);
+}
+
+void SimpleFrameBufferAllocator::Dealloc(Context* gl, FrameBufferId id) noexcept {
+    auto raw_id = static_cast<GLuint>(id);
+    debug::Assert(gl->IsFramebuffer(raw_id));
+
+    gl->DeleteFramebuffers(1, &raw_id);
+    debug::GLCheckError(gl);
+}
+
+RenderBufferId SimpleRenderBufferAllocator::Alloc(Context* gl) {
+    GLuint id = 0;
+    gl->CreateRenderbuffers(1, &id);
+    debug::GLCheckError(gl);
+
+    return RenderBufferId(id);
+}
+
+void SimpleRenderBufferAllocator::Dealloc(Context* gl, RenderBufferId id) noexcept {
+    auto raw_id = static_cast<GLuint>(id);
+    debug::Assert(gl->IsRenderbuffer(raw_id));
+
+    gl->DeleteRenderbuffers(1, &raw_id);
+    debug::GLCheckError(gl);
+}
+
 }    // namespace owlet::gl

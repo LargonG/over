@@ -2,10 +2,6 @@ project(owlet CXX)
 
 add_subdirectory(libs/glad2)
 
-
-set(CXX_STANDARD 20)
-set(CXX_STANDARD_REQUIRED ON)
-
 add_library(${PROJECT_NAME} STATIC)
 add_library(over::${PROJECT_NAME} ALIAS ${PROJECT_NAME})
 
@@ -13,6 +9,7 @@ set_target_properties(
     ${PROJECT_NAME}
     PROPERTIES
         CXX_STANDARD 20
+        CXX_STANDARD_REQUIRED ON
 )
 
 if(MSVC)
@@ -57,6 +54,8 @@ set(p_core
 
     controllers/fpv_controller.cpp
 
+    objects/camera.cpp
+
     debug/gl.cpp
     debug/log.cpp
 )
@@ -73,7 +72,7 @@ target_include_directories(${PROJECT_NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/in
 
 target_link_libraries(
     ${PROJECT_NAME}
-    PRIVATE fmt::fmt
+    PUBLIC fmt::fmt
     PUBLIC glad::glad2
     PUBLIC glfw
     PUBLIC glm::glm

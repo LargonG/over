@@ -1,16 +1,16 @@
 ﻿cmake_minimum_required (VERSION 3.20..3.31)
 
-set(CMAKE_CXX_STANDARD 17)
-
-if(POLICY CMP0140)
-	cmake_policy(SET CMP0140 NEW)
+if (POLICY CMP0140)
+    cmake_policy(SET CMP0140 NEW)
 else()
-	message(FATAL_ERROR "Nah, we don't support it, install newer cmake version'")
+    message(FATAL_ERROR "Nah, we don't support it, install newer cmake version'")
 endif()
 
 if (POLICY CMP0079)
-  cmake_policy(SET CMP0079 NEW)
+    cmake_policy(SET CMP0079 NEW)
 endif()
+
+add_compile_options(/EHsc)
 
 project(over CXX)
 
@@ -29,3 +29,4 @@ add_subdirectory(features)
 add_subdirectory(atmosphere)
 
 add_subdirectory(owlet)
+add_subdirectory(shadow-mapping)

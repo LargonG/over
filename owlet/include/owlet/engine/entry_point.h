@@ -5,7 +5,7 @@
 #include <exception>
 
 #define WL_DEF_EMPTY_CALLBACKS                            \
-    void ExceptionCallback(std::exception& e) noexcept {} \
+    void ExceptionCallback(std::exception&) noexcept {} \
     void UnknownExceptionCallback() noexcept {}           \
     void ExitCallback() {}
 

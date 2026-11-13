@@ -4,8 +4,6 @@
 
 #include <glm/ext/quaternion_common.hpp>
 
-#include <fmt/core.h>
-
 namespace owlet::controllers {
 
 FpvController::FpvController(float forward_speed, float side_speed, float backward_speed, float sensitivity,
@@ -16,9 +14,7 @@ FpvController::FpvController(float forward_speed, float side_speed, float backwa
       m_sensitivity(sensitivity),
       m_transform(transform),
       m_camera(camera),
-      m_tmp(glm::zero<glm::vec3>()) {
-    fmt::println("{:f}, {:f}. {:f}", m_tmp.x, m_tmp.y, m_tmp.z);
-}
+      m_tmp(glm::zero<glm::vec3>()) {}
 
 void FpvController::Move(glm::vec2 position_direction, glm::vec2 rotation_direction, float dt) {
     // Change rotation

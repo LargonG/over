@@ -7,6 +7,9 @@
 
 #include <owlet/debug/log.h>
 #include <owlet/engine/scene.h>
+#include <owlet/gl/allocator.h>
+#include <owlet/gl/program.h>
+#include <owlet/gl/shader.h>
 #include <owlet/os/core.h>
 
 namespace owlet::engine {
@@ -27,6 +30,20 @@ struct SceneManager {
     std::vector<std::unique_ptr<Scene>> m_scenes;
 };
 
+/// @brief
+/// @tparam Impl should implement methods:
+///
+/// void Update(gl::Context* gl, float dt);
+///
+/// void OnError(int32 err_code, std::string_view description);
+///
+/// void OnInput(os::Window& window, int32 key_code, int32 scan_code, int32 action, int32 mode);
+///
+/// void OnMouseButton(os::Window& window, int32 button_key, int32 button_action, int32 button_mods);
+///
+/// void OnCursorPosition(os::Window& window, float cursor_x, float cursor_y);
+///
+/// void OnCursorPositionChanged(os::Window& window, float delta_x, float delta_y);
 template <class Impl>
 struct App {
   private:
@@ -75,10 +92,10 @@ struct App {
             auto val = Instance();
             os::Window& w = val->FindWindow(window);
 
-            int32 tkey = static_cast<int32>(key);
-            int32 tscan_code = static_cast<int32>(scan_code);
-            int32 taction = static_cast<int32>(action);
-            int32 tmode = static_cast<int32>(mode);
+            auto tkey = static_cast<int32>(key);
+            auto tscan_code = static_cast<int32>(scan_code);
+            auto taction = static_cast<int32>(action);
+            auto tmode = static_cast<int32>(mode);
 
             val->This()->OnInput(w, tkey, tscan_code, taction, tmode);
             auto* scene = val->Scenes().GetActive();
@@ -99,9 +116,9 @@ struct App {
             auto val = Instance();
             os::Window& w = val->FindWindow(window);
 
-            int32 tbutton = static_cast<int32>(button);
-            int32 taction = static_cast<int32>(action);
-            int32 tmode = static_cast<int32>(mode);
+            auto tbutton = static_cast<int32>(button);
+            auto taction = static_cast<int32>(action);
+            auto tmode = static_cast<int32>(mode);
 
             val->This()->OnMouseButton(w, tbutton, taction, tmode);
             auto* scene = val->Scenes().GetActive();
@@ -112,25 +129,24 @@ struct App {
         window_settings.mouse_button_callback = mouse_button_callback;
 
         auto cursor_pos_callback = [](GLFWwindow* window, double xpos, double ypos) {
-            auto val = Instance();
+            auto pos_x = static_cast<float>(xpos);
+            auto pos_y = static_cast<float>(ypos);
 
+            auto val = Instance();
             os::Window& w = val->FindWindow(window);
-            float pos_x = static_cast<float>(xpos);
-            float pos_y = static_cast<float>(ypos);
 
             val->This()->OnCursorPosition(w, pos_x, pos_y);
             auto* scene = val->Scenes().GetActive();
             if (scene) {
                 scene->OnCursorPosition(pos_x, pos_y);
             }
-            // bug: more complex logic needed for mutiple windows
+            // bug: more complex logic needed for multiple windows
             auto [last_x, last_y] = val->This()->m_cursor_position.Last();
-            if (val->This()->m_cursor_position.Refresh(xpos, ypos)) {
-                float delta_x = static_cast<float>(xpos - last_x);
-                float delta_y = static_cast<float>(ypos - last_y);
+            if (val->This()->m_cursor_position.Refresh(pos_x, pos_y)) {
+                auto delta_x = pos_x - last_x;
+                auto delta_y = pos_y - last_y;
 
                 val->This()->OnCursorPositionChanged(w, delta_x, delta_y);
-                auto* scene = val->Scenes().GetActive();
                 if (scene) {
                     scene->OnCursorPositionChanged(delta_x, delta_y);
                 }
@@ -168,7 +184,7 @@ struct App {
 
             std::chrono::duration<float, std::milli> passed = end_time - start_time;
 
-            dt = passed.count() / 1000.0;
+            dt = passed.count() / 1000.0f;
         }
     }
 

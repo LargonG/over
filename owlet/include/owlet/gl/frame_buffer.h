@@ -12,9 +12,19 @@ namespace owlet::gl {
 struct Texture2D;
 struct Texture2DMultiSample;
 
-struct SimpleFrameBufferAllocator : FrameBufferAllocator {};
+struct SimpleFrameBufferAllocator : FrameBufferAllocator {
+    SimpleFrameBufferAllocator() = default;
 
-struct SimpleRenderBufferAllocator : RenderBufferAllocator {};
+    FrameBufferId Alloc(Context*) override;
+
+    void Dealloc(Context*, FrameBufferId) noexcept override;
+};
+
+struct SimpleRenderBufferAllocator : RenderBufferAllocator {
+    RenderBufferId Alloc(Context*) override;
+
+    void Dealloc(Context*, RenderBufferId) noexcept override;
+};
 
 struct RenderBuffer : Object<RenderBufferId> {
   public:

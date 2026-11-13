@@ -13,7 +13,7 @@ struct Allocator {
 
     virtual ~Allocator() {}
 
-    virtual [[nodiscard]] Id Alloc(Context*) = 0;
+    [[nodiscard]] virtual Id Alloc(Context*) = 0;
     virtual void Dealloc(Context*, Id) noexcept = 0;
 };
 

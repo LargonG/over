@@ -7,11 +7,7 @@
 
 namespace owlet::d3 {
 Transform::Transform() noexcept
-    : position(0.0f), rotation(glm::quat_identity<float, glm::packed_highp>()), scale(1.0f) {
-    auto rot = glm::eulerAngles(rotation);
-
-    fmt::println("rotation: {} {} {}", rot.x, rot.y, rot.z);
-}
+    : position(0.0f), rotation(glm::quat_identity<float, glm::packed_highp>()), scale(1.0f) {}
 
 glm::vec3 Transform::Forward(SpaceSettings& st) const noexcept {
     auto forward = st.GlobalForward();
