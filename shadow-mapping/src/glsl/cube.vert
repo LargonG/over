@@ -20,10 +20,10 @@ out vertex_output {
 } vs_out;
 
 void main() {
+    gl_Position = u_mvp.projection * u_mvp.view * u_mvp.model * vec4(a_position, 1.0);
+
     vs_out.position = vec3(u_mvp.model * vec4(a_position, 1.0));
     vs_out.normal = transpose(inverse(mat3(u_mvp.model))) * a_normal;
     vs_out.uv = a_uv;
     vs_out.light_space_position = u_light_space * vec4(vs_out.position, 1.0);
-
-    gl_Position = u_mvp.projection * u_mvp.view * vec4(vs_out.position, 1.0);
 }

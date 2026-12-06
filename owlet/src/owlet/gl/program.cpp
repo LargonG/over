@@ -40,6 +40,26 @@ void Program::Link() {
     debug::GLCheckError(gl);
 }
 
+bool Program::IsLinked() {
+    return GetParameter(Parameter::LinkStatus) == GL_TRUE;
+}
+
+std::string Program::InfoLog() {
+    auto* gl = GL();
+    GLint length = GetParameter(Parameter::InfoLogLength);
+
+    GLsizei actual_length = 0;
+    std::string info_log;
+    info_log.resize(length);
+
+    gl->GetProgramInfoLog(RawId(), static_cast<GLsizei>(length), &actual_length, info_log.data());
+    debug::GLCheckError(gl);
+
+    info_log.resize(actual_length);
+
+    return info_log;
+}
+
 void Program::Attach(Shader& shader) {
     auto* gl = GL();
 

@@ -42,9 +42,6 @@ float calculate_shadow(vec4 position) {
 }
 
 void main() {
-    // float depth_value = texture(u_depth_map_material, vs_out.uv).r;
-    // o_color = vec4(vec3(depth_value), 1.0);
-
     vec3 color = vec3(0.8, 0.7, 0.4);
     vec3 normal = normalize(vs_out.normal);
     vec3 light_color = vec3(1.0);
@@ -69,4 +66,5 @@ void main() {
 
     float rgamma = 1 / 2.2;
     o_color.xyz = pow(o_color.xyz, vec3(rgamma));
+
 }

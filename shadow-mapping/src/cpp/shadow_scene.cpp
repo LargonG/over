@@ -200,8 +200,9 @@ void ShadowScene::Load() {
         .Attach(m_fragment_shader)
         .Link();
 
-    m_material    //
-        .Refresh()
+    debug::Require(m_prog.IsLinked(), fmt::format("Link error: {}", m_prog.InfoLog()));
+
+    m_material.Refresh()
         .Track("u_mvp.model")
         .Track("u_mvp.view")
         .Track("u_mvp.projection")
@@ -225,6 +226,8 @@ void ShadowScene::Load() {
         .Attach(m_shadow_vertex_shader)
         .Attach(m_shadow_fragment_shader)
         .Link();
+
+    debug::Require(m_shadow_program.IsLinked(), fmt::format("Link error: {}", m_shadow_program.InfoLog()));
 
     m_shadow_material    //
         .Refresh()

@@ -25,9 +25,9 @@ bool Material::UniformExists(const std::string& name) const noexcept {
 }
 
 Material& Material::Track(const std::string& name, bool required) {
-    debug::Require(not(required and not UniformExists(name)),
-                   fmt::format("Name `{}` is required, but not found", name));
-
+    if (required) {
+        debug::Require(UniformExists(name), fmt::format("Name `{}` is required, but not found", name));
+    }
     m_uniforms[name].required = required;
 
     return *this;

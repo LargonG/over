@@ -1,5 +1,6 @@
 #pragma once
 
+#include <owlet/gl/allocator.h>
 #include <owlet/gl/memory.h>
 
 #include <span>
@@ -32,6 +33,7 @@ struct Program : Object<ProgramId> {
   public:
     enum class Parameter : GLenum {
         DeleteStatus = GL_DELETE_STATUS,
+        LinkStatus = GL_LINK_STATUS,
         InfoLogLength = GL_INFO_LOG_LENGTH,
         ActiveUniforms = GL_ACTIVE_UNIFORMS,
         ActiveUniformMaxLength = GL_ACTIVE_UNIFORM_MAX_LENGTH,
@@ -43,6 +45,9 @@ struct Program : Object<ProgramId> {
     Program& Attach(FragmentShader&);
 
     void Link();
+    bool IsLinked();
+
+    std::string InfoLog();
 
     GLint GetParameter(Parameter param) { return Parameter(m_handler.Context(), m_handler.Get(), param); }
 
