@@ -3,28 +3,39 @@
 #include <owlet/3d/core.h>
 
 #include <glm/ext/quaternion_common.hpp>
+#include <glm/geometric.hpp>
+
+#include <fmt/core.h>
 
 namespace owlet::controllers {
 
 FpvController::FpvController(float forward_speed, float side_speed, float backward_speed, float sensitivity,
-                             d3::Transform* transform, d3::Camera* camera)
-    : m_forward_speed(forward_speed),
+                             float vertical_border, d3::Transform* transform, d3::Camera* camera)
+    : m_transform(transform),
+      m_camera(camera),
+      m_forward_speed(forward_speed),
       m_side_speed(side_speed),
       m_backward_speed(backward_speed),
       m_sensitivity(sensitivity),
-      m_transform(transform),
-      m_camera(camera),
+      m_vertical_border(vertical_border),
       m_tmp(glm::zero<glm::vec3>()) {}
 
 void FpvController::Move(glm::vec2 position_direction, glm::vec2 rotation_direction, float dt) {
-    // Change rotation
-    float d_pitch = rotation_direction.y / 2.0f;
-    float d_yaw = -rotation_direction.x / 2.0f * m_camera->AspectRatio();
+    auto normalize_or_zero = [](auto v) { return glm::length2(v) > 0 ? glm::normalize(v) : glm::zero<decltype(v)>(); };
 
-    m_tmp += glm::vec3(d_pitch, d_yaw, 0) * m_camera->Fov() * m_sensitivity;
+    // rotation_direction
+    // :: x - horizontal rotation => yaw
+    // :: y - vertical rotation => pitch
+    // no need to normalize because it's absolute rotation delta
+
+    // Change rotation
+    float d_pitch = rotation_direction.y;
+    float d_yaw = rotation_direction.x * m_camera->AspectRatio();
+
+    m_tmp += glm::vec3(d_pitch, d_yaw, 0.0f) * m_camera->Fov() * m_sensitivity;
 
     float fpi = glm::pi<float>();
-    float border = fpi * 4.0f / 9.0f;
+    auto border = fpi / 2.0f * (1.0f - m_vertical_border);
 
     m_tmp.x = glm::clamp(m_tmp.x, -border, border);
     m_tmp.y = glm::mod(m_tmp.y, 2 * fpi);
@@ -32,8 +43,7 @@ void FpvController::Move(glm::vec2 position_direction, glm::vec2 rotation_direct
     m_transform->rotation = glm::quat(m_tmp);
 
     // Change position
-    position_direction =
-        glm::length2(position_direction) == 0 ? glm::zero<glm::vec3>() : glm::normalize(position_direction);
+    position_direction = normalize_or_zero(position_direction);
     auto first = m_transform->Forward(m_camera->Space());
     if (position_direction.x > 0) {
         first *= m_forward_speed;

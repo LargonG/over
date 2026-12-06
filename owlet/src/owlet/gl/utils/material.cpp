@@ -1,4 +1,7 @@
-﻿#include <owlet/gl/utils/material.h>
+﻿#include <owlet/debug/assert.h>
+#include <owlet/debug/require.h>
+#include <owlet/gl/allocator.h>
+#include <owlet/gl/utils/material.h>
 
 #include <string>
 #include <string_view>
@@ -12,16 +15,20 @@
 #include <fmt/format.h>
 
 namespace owlet::gl {
+
 Material::Material(Program& program) : m_program(), m_uniforms() {
     Rebind(program);
 }
 
+bool Material::UniformExists(const std::string& name) const noexcept {
+    return m_uniforms.contains(name) && m_uniforms.at(name).exists;
+}
+
 Material& Material::Track(const std::string& name, bool required) {
-    std::string sname = std::string(name);
-    debug::Require(!(required && !m_uniforms.contains(name)),
+    debug::Require(not(required and not UniformExists(name)),
                    fmt::format("Name `{}` is required, but not found", name));
 
-    m_uniforms.at(sname).required = required;
+    m_uniforms[name].required = required;
 
     return *this;
 }
@@ -35,23 +42,21 @@ Material& Material::Rebind(Program& new_program) {
 Material& Material::Refresh() {
     auto uniforms = m_program->ActiveUniforms();
 
-    // copy!
-    hashmap<std::string, Uniform> next;
+    // todo: reimplement
 
-    for (usize i = 0; i < uniforms.size(); i++) {
-        bool required = m_uniforms.contains(uniforms[i].name) && m_uniforms.at(uniforms[i].name).required;
-        next[uniforms[i].name] = {
-            .uniform = uniforms[i],
-            .required = required,
-        };
-        m_uniforms[uniforms[i].name].required = false;
+    for (auto& [_, uniform_value] : m_uniforms) {
+        uniform_value.exists = false;
     }
 
-    for (const auto& [key, value] : m_uniforms) {
-        debug::Assert(!value.required, "Required uniform not found in new program");
+    for (auto& uniform : uniforms) {
+        m_uniforms[uniform.name].exists = true;
+        m_uniforms[uniform.name].uniform = uniform;
     }
 
-    m_uniforms = std::move(next);
+    for (const auto& [uniform_name, uniform_value] : m_uniforms) {
+        debug::Assert(not uniform_value.required || uniform_value.exists,
+                      fmt::format("Uniform {} not found", uniform_name));
+    }
 
     return *this;
 }
@@ -122,6 +127,12 @@ Material& Material::UpdateUniform(const std::string& name, int32 count, int32 si
 
 Material& Material::UpdateUniform(const std::string& name, glm::mat4 matrix) {
     return UpdateUniformT(name, GL_FLOAT_MAT4, false, matrix);
+}
+Material& Material::UpdateSampler(const std::string& name, int32 id) {
+    return UpdateUniformT(name, GL_SAMPLER_2D, id);
+}
+Material& Material::UpdateShadowSampler(const std::string& name, int32 id) {
+    return UpdateUniformT(name, GL_SAMPLER_2D_SHADOW, id);
 }
 
 owlet::gl::Material::Uniform Material::UniformOrNull(const std::string& name) {

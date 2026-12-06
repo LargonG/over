@@ -50,6 +50,8 @@ struct Texture : Object<TextureId> {
 
     void AttachUniform(int32 unit);
 
+    void Border(float r, float g, float b, float a);
+
     static void AttachUniform(Context* gl, int32 unit, TextureId id);
 };
 
@@ -67,6 +69,8 @@ struct Texture2D : Texture {
     Texture2D& Bake();
 
     Texture2D& AttachUniform(int32 unit);
+
+    auto Size() const noexcept { return m_size; }
 
   private:
     GLenum m_format;

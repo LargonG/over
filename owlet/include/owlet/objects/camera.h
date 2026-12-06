@@ -18,6 +18,7 @@ struct Camera {
         float backward_speed;
         float side_speed;
         float sensitivity;
+        float vertical_border;
 
         int32 forward_key = GLFW_KEY_W;
         int32 backward_key = GLFW_KEY_S;
@@ -46,8 +47,8 @@ struct Camera {
     auto& GetCamera() noexcept { return m_camera; }
 
   protected:
-    d3::Camera m_camera;
     d3::Transform m_transform;
+    d3::Camera m_camera;
     controllers::FpvController m_controller;
 
     glm::vec2 m_movement;

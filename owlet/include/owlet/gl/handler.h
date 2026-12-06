@@ -1,9 +1,9 @@
 #pragma once
 
-#include <memory>
-
 #include <owlet/gl/allocator.h>
 #include <owlet/gl/context.h>
+
+#include <owlet/debug/core.h>
 
 namespace owlet::gl {
 
@@ -32,6 +32,7 @@ struct Handler {
 
     [[nodiscard]] auto Get() const noexcept {
         if (m_id == null_value) {
+            debug::Require(m_alloc != nullptr, "Allocator is null");
             m_id = Id(m_alloc->Alloc(m_context));
         }
         return m_id;

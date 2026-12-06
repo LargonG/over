@@ -20,6 +20,22 @@ struct BufferTarget;
 
 struct VertexArray;
 
+// Proposal:
+// Create better interface for GPU memory allocation
+// m_gplane.Alloc(
+// gpu::Buffer::Usage::StaticDraw,
+// Block{
+// .size = plane_shape.VerticiesInBytes(),
+// .data = plane_shape.vertices.data()
+// },
+// Block(plane_uv),
+// IndexBlock(plane_shape.elements)
+// );
+// And then use:
+// m_gplane.Block(i)
+// m_gplane[i]
+// m_gplane.At(i)
+// ...
 struct Buffer : Object<BufferId> {
   public:
     enum class Usage : GLenum {

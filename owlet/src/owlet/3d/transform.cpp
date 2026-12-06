@@ -3,6 +3,7 @@
 #include <owlet/3d/core.h>
 
 #include <fmt/core.h>
+#include <glm/ext/matrix_transform.hpp>
 #include <glm/glm.hpp>
 
 namespace owlet::d3 {
@@ -30,13 +31,9 @@ glm::vec3 Transform::Left(SpaceSettings& st) const noexcept {
     return -Right(st);
 }
 glm::mat4 Transform::Matrix(SpaceSettings&) const noexcept {
-    auto pos = glm::mat4(1.0f);
-    glm::translate(pos, position);
-
+    auto pos = glm::translate(glm::mat4(1.0f), position);
     auto rot = glm::toMat4(rotation);
-    auto sca = glm::mat4(1.0f);
-    glm::scale(sca, scale);
-
-    return sca * rot * pos;
+    auto sca = glm::scale(glm::mat4(1.0), scale);
+    return pos * rot * sca;
 }
 }    // namespace owlet::d3

@@ -18,11 +18,14 @@ struct Material {
     struct Uniform {
         UniformVar uniform;
 
+        bool exists = false;
         bool required = false;
     };
 
   public:
     Material(Program& program);
+
+    bool UniformExists(const std::string& name) const noexcept;
 
     Material& Track(const std::string& name, bool required = true);
 
@@ -45,18 +48,28 @@ struct Material {
 
     Material& UpdateUniform(const std::string& name, glm::mat4 matrix);
 
+    Material& UpdateSampler(const std::string& name, int32 id);
+
+    Material& UpdateShadowSampler(const std::string& name, int32 id);
+
   private:
     Uniform UniformOrNull(const std::string& name);
 
     template <class... Args>
     Material& UpdateUniformT(std::string name, GLenum type, Args&&... args) {
-        if (!m_program) {
+        if (not m_program) {
             return *this;
         }
 
         auto uni = UniformOrNull(name);
 
-        debug::Assert(uni.uniform.location != -1 && uni.uniform.type == type);
+        if (not uni.exists && not uni.required) {
+            return *this;
+        }
+
+        debug::Assert(
+            uni.uniform.location != -1 && uni.uniform.type == type,
+            fmt::format("Uniform: {}\n\tLocation:{}\n\tType:{}", name, uni.uniform.location, uni.uniform.type));
 
         m_program->UpdateUniform(uni.uniform.location, std::forward<Args>(args)...);
         return *this;

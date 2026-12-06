@@ -1,5 +1,7 @@
 ﻿cmake_minimum_required (VERSION 3.20..3.31)
 
+project(over CXX)
+
 if (POLICY CMP0140)
     cmake_policy(SET CMP0140 NEW)
 else()
@@ -12,11 +14,9 @@ endif()
 
 add_compile_options(/EHsc)
 
-project(over CXX)
-
-option(USE_VCPKG "Use vcpkg package manager" OFF)
-
-list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/cmake")
+list(APPEND CMAKE_MODULE_PATH
+    "${CMAKE_CURRENT_LIST_DIR}/cmake"
+)
 
 add_subdirectory(core)
 add_subdirectory(engine)

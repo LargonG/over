@@ -65,6 +65,17 @@ FrameBuffer& FrameBuffer::Attach(GLenum target, Texture2DMultiSample& texture) {
     return *this;
 }
 
+FrameBuffer& FrameBuffer::DrawBuffer(GLenum target) {
+    auto* gl = GL();
+
+    m_draw_buffers = {target};
+
+    gl->NamedFramebufferDrawBuffer(RawId(), target);
+    debug::GLCheckError(gl);
+
+    return *this;
+}
+
 FrameBuffer& FrameBuffer::DrawBuffers(std::vector<GLenum> draw_buffers) {
     auto* gl = GL();
 
@@ -88,12 +99,38 @@ FrameBuffer& FrameBuffer::ReadBuffer(GLenum target) {
 }
 
 bool FrameBuffer::IsValid(GLenum target) {
+    return Status(target) == GL_FRAMEBUFFER_COMPLETE;
+}
+
+GLenum FrameBuffer::Status(GLenum target) {
     auto* gl = GL();
 
     GLenum result = gl->CheckNamedFramebufferStatus(RawId(), target);
     debug::GLCheckError(gl);
 
-    return result == GL_FRAMEBUFFER_COMPLETE;
+    return result;
+}
+
+FrameBuffer& FrameBuffer::Bind(FrameBuffer* previous, GLenum target) {
+    m_tmp_previous = previous;
+    m_tmp_previous_target = target;
+
+    Bind(target, RawId());
+
+    return *this;
+}
+
+FrameBuffer& FrameBuffer::Unbind() {
+    Bind(m_tmp_previous_target, m_tmp_previous ? m_tmp_previous->RawId() : 0);
+
+    return *this;
+}
+
+void FrameBuffer::Bind(GLenum target, GLuint raw_id) {
+    auto* gl = GL();
+
+    gl->BindFramebuffer(target, raw_id);
+    debug::GLCheckError(gl);
 }
 
 FrameBufferId SimpleFrameBufferAllocator::Alloc(Context* gl) {

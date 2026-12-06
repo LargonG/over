@@ -6,6 +6,7 @@
 
 #include <owlet/types.h>
 #include <vector>
+#include "owlet/gl/context.h"
 
 namespace owlet::gl {
 
@@ -46,13 +47,24 @@ struct FrameBuffer : Object<FrameBufferId> {
     FrameBuffer& Attach(GLenum target, int32 level, Texture2D&);
     FrameBuffer& Attach(GLenum target, Texture2DMultiSample&);
 
+    FrameBuffer& DrawBuffer(GLenum target);
     FrameBuffer& DrawBuffers(std::vector<GLenum> draw_buffers);
     FrameBuffer& ReadBuffer(GLenum target);
 
     [[nodiscard]] bool IsValid(GLenum target);
 
+    FrameBuffer& Bind(FrameBuffer* previous, GLenum target);
+    FrameBuffer& Unbind();
+
+    GLenum Status(GLenum target);
+
   private:
+    void Bind(GLenum target, GLuint raw_id);
+
     GLenum m_read_buffer;
     std::vector<GLenum> m_draw_buffers;
+
+    mutable FrameBuffer* m_tmp_previous;
+    mutable GLenum m_tmp_previous_target;
 };
 }    // namespace owlet::gl

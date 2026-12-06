@@ -48,6 +48,7 @@ set(p_core
     engine/app.cpp
     engine/scene.cpp
 
+    3d/orthogonal_camera.cpp
     3d/shape.cpp
     3d/camera.cpp
     3d/transform.cpp
@@ -58,6 +59,8 @@ set(p_core
 
     debug/gl.cpp
     debug/log.cpp
+
+    utils/files.cpp
 )
 list(TRANSFORM p_core PREPEND "src/owlet/")
 

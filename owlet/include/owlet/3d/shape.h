@@ -21,5 +21,9 @@ struct Shape {
 std::vector<int32> ConvertElements(std::span<glm::ivec3> elements);
 
 Shape Quad();
+Shape Cube();
+Shape Plane();
+
+std::vector<glm::vec3> GenerateNormals(const Shape& shape);
 
 }    // namespace owlet::d3

@@ -16,6 +16,15 @@ void Texture::AttachUniform(int32 unit) {
     AttachUniform(gl, unit, m_handler.Get());
 }
 
+void Texture::Border(float r, float g, float b, float a) {
+    auto gl = GL();
+
+    float color[] = {r, g, b, a};
+
+    gl->TextureParameterfv(RawId(), GL_TEXTURE_BORDER_COLOR, color);
+    debug::GLCheckError(gl);
+}
+
 void Texture::AttachUniform(Context* gl, int32 unit, TextureId id) {
     gl->BindTextureUnit(static_cast<GLuint>(unit), static_cast<GLuint>(id));
     debug::GLCheckError(gl);

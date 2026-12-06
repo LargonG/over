@@ -1,0 +1,38 @@
+#include <shm/app.h>
+
+#include <memory>
+
+#include <owlet/gl/core.h>
+#include <owlet/gl/texture.h>
+
+#include <shm/shadow_scene.h>
+
+namespace shm {
+
+App::App() : owlet::utils::DefaultApp() {
+    CreateWindow(
+        {
+            .width = 1920,
+            .height = 980,
+            .title = "Shadow mapping",
+            .gl = std::make_optional(owlet::gl::Version{
+                .major = 4,
+                .minor = 6,
+            }),
+        },
+        {
+            .default_buffer_allocator = std::make_unique<owlet::gl::SimpleBufferAllocator>(),
+            .default_texture_2d_allocator =
+                std::make_unique<owlet::gl::SimpleTextureAllocator>(owlet::gl::TextureType::Texture2D),
+            .default_render_buffer_allocator = std::make_unique<owlet::gl::SimpleRenderBufferAllocator>(),
+            .default_frame_buffer_allocator = std::make_unique<owlet::gl::SimpleFrameBufferAllocator>(),
+            .default_vertex_array_allocator = std::make_unique<owlet::gl::SimpleVertexArrayAllocator>(),
+            .default_vertex_shader_allocator = std::make_unique<owlet::gl::SimpleShaderAllocator>(GL_VERTEX_SHADER),
+            .default_fragment_shader_allocator = std::make_unique<owlet::gl::SimpleShaderAllocator>(GL_FRAGMENT_SHADER),
+            .default_program_allocator = std::make_unique<owlet::gl::SimpleProgramAllocator>(),
+        });
+
+    Scenes().Add(std::make_unique<ShadowScene>(MainWindow().GL()));
+}
+
+}    // namespace shm

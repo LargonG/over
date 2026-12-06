@@ -18,7 +18,7 @@ struct ExampleScene : engine::Scene {
 
     void Update(float dt) override;
     void OnInput(int32 key_code, int32 scan_code, int32 key_action, int32 key_mode) override;
-    void OnCursorPositionChanged(float delta_x, float delta_y);
+    void OnCursorPositionChanged(float delta_x, float delta_y) override;
 
   protected:
     std::unique_ptr<ExampleSceneImplementation> m_impl;

@@ -2,13 +2,16 @@
 
 #include "example_app.h"
 
+#include <fmt/base.h>
 #include <owlet/debug/log.h>
 #include <owlet/gl/targets/index_buffer.h>
 #include <owlet/gl/utils/material.h>
 
 #include <filesystem>
 #include <fstream>
+#include <glm/fwd.hpp>
 #include <glm/gtc/type_ptr.hpp>
+#include <glm/trigonometric.hpp>
 #include <ios>
 
 namespace example {
@@ -23,7 +26,7 @@ struct ExampleSceneImplementation {
           m_camera(owlet::d3::Camera(16.f / 9.f, glm::vec3(0), glm::vec3(0), glm::radians(45.0f), 0.01f, 100.0f,
                                      m_settings)),
           m_camera_transform(),
-          m_controller(10.f, 5.f, 2.f, 2 * 90.0f / 45.0f, &m_camera_transform, &m_camera),
+          m_controller(10.f, 5.f, 2.f, 0.5f, 0.01f, &m_camera_transform, &m_camera),
           m_movement(glm::zero<glm::vec2>()),
           m_rotation_movement(glm::zero<glm::vec2>()),
           m_vertex_shader(gl),
@@ -104,7 +107,8 @@ struct ExampleSceneImplementation {
 
         m_prog.Use();
         m_shape_vao.Bind();
-        m_shape_vao.GL()->DrawElements(GL_TRIANGLES, m_shape_ibo.Size<int32>(), GL_UNSIGNED_INT, nullptr);
+        m_shape_vao.GL()->DrawElements(GL_TRIANGLES, static_cast<GLsizei>(m_shape_ibo.Size<int32>()), GL_UNSIGNED_INT,
+                                       nullptr);
         m_shape_vao.Unbind();
     }
 
@@ -133,9 +137,23 @@ struct ExampleSceneImplementation {
     }
 
     void OnCursorPositionChanged(float delta_x, float delta_y) {
+        // actual:
+        // delta_x > 0 => right
+        //         < 0 => left
+        // delta_y > 0 => down
+        // delta_y < 0 => up
         auto [width, height] = example::App::Instance()->MainWindow().Size();
 
-        float hx = delta_x / width;
+        // fmt::println("delta_x, delta_y: {} {}", delta_x, delta_y);
+
+        // yaw axis: up =>
+        // < 0 -> rotate right
+        // > 0 -> rotate left
+        float hx = -delta_x / width;
+
+        // pitch axis: right =>
+        // < 0 -> rotate down
+        // > 0 -> rotate up
         float hy = -delta_y / height;
 
         m_rotation_movement += glm::vec2(hx, hy);
