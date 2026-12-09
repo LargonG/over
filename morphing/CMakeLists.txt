@@ -1,7 +1,5 @@
 project(morphing CXX)
 
-include(SetupImGui)
-
 set(SHADERS
 	vertex.shader
 	fragment.shader

@@ -1,15 +1,31 @@
 include_guard(GLOBAL)
 
-if (USE_VCPKG)
-	find_package(imgui CONFIG REQUIRED)
-else()
-	include(InitSubmodules)
+function(config_simple_libs)
+    cmake_parse_arguments(PARSE_ARGN ARG 
+    ""
+    ""
+    "FOLDERS;LIBS")
 
-	init_submodule(libs/imgui)
+    foreach(FOLDER IN LISTS ARG_FOLDERS)
+        add_subdirectory(${FOLDER} SYSTEM)
+    endforeach()
 
-	# suffer
+    foreach(LIB IN LISTS ARG_LIBS)
+        add_subdirectory(${OVER_LIBS_DIR}/${LIB} SYSTEM)
+    endforeach()
+    
+endfunction()
 
-	set(m_imgui_dir ${CMAKE_SOURCE_DIR}/libs/imgui)
+function(config_assimp)
+    set(ASSIMP_BUILD_TESTS OFF)
+	set(BUILD_SHARED_LIBS OFF)
+
+    add_subdirectory(${OVER_LIBS_DIR}/assimp SYSTEM)
+endfunction()
+
+
+function(config_imgui)
+    set(m_imgui_dir ${OVER_LIBS_DIR}/imgui)
 
 	set(m_sources
 		imgui.cpp
@@ -39,7 +55,7 @@ else()
 	)
 	list(TRANSFORM m_impl_interface PREPEND ${m_imgui_dir}/backends/)
 
-	add_library(imgui STATIC EXCLUDE_FROM_ALL)
+	add_library(imgui STATIC)
 	target_sources(imgui
 		PRIVATE ${m_sources}
 		PUBLIC FILE_SET m_root_interface TYPE HEADERS BASE_DIRS ${m_imgui_dir} FILES ${m_root_interface}
@@ -49,4 +65,12 @@ else()
 	target_link_libraries(imgui PRIVATE glfw)
 
 	add_library(imgui::imgui ALIAS imgui)
-endif()
+endfunction()
+
+function(config_stb)
+    # header only library
+    # do nothing
+    add_library(stb INTERFACE)
+
+    target_include_directories(stb INTERFACE ${OVER_LIBS_DIR}/stb)
+endfunction()

@@ -1,7 +1,5 @@
 project(fractal CXX)
 
-include(SetupImGui)
-
 configure_file(
     ${CMAKE_CURRENT_SOURCE_DIR}/shaders/vertex.shader
     ${CMAKE_CURRENT_BINARY_DIR}/shaders/vertex.shader COPYONLY

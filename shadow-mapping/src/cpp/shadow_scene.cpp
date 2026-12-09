@@ -1,28 +1,26 @@
-#include <fmt/base.h>
-#include <owlet/3d/orthogonal_camera.h>
-#include <owlet/debug/log.h>
-#include <owlet/debug/require.h>
-#include <owlet/gl/utils/material.h>
-#include <shm/app.h>
 #include <shm/shadow_scene.h>
 
 #include <filesystem>
-#include <glm/ext/vector_float3.hpp>
-#include <ostream>
 #include <tuple>
 
-#include <owlet/utils/files.h>
-
+#include <owlet/3d/orthogonal_camera.h>
 #include <owlet/3d/shape.h>
+#include <owlet/debug/log.h>
+#include <owlet/debug/require.h>
 #include <owlet/gl/allocator.h>
 #include <owlet/gl/buffer.h>
 #include <owlet/gl/context.h>
 #include <owlet/gl/targets/index_buffer.h>
 #include <owlet/gl/texture.h>
+#include <owlet/gl/utils/material.h>
+#include <owlet/utils/files.h>
 
 #include <fmt/core.h>
 
 #include <glm/ext/matrix_transform.hpp>
+#include <glm/ext/vector_float3.hpp>
+
+#include <shm/app.h>
 
 namespace shm {
 

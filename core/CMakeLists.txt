@@ -1,12 +1,5 @@
 project(core CXX)
 
-include(SetupFMT)
-include(SetupGlad)
-include(SetupGLFW)
-include(SetupGLM)
-include(SetupSTB)
-include(SetupAssimp)
-
 include(utils/ConfigureSources)
 
 set(p_core_sources
@@ -55,10 +48,10 @@ target_link_libraries(
 	PUBLIC glad::glad
 	PUBLIC glm::glm
 	PUBLIC assimp::assimp
+	PUBLIC stb
 )
 
 target_include_directories(
 	${PROJECT_NAME}
-	PUBLIC ${Stb_INCLUDE_DIR}
 	PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
 )

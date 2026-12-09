@@ -1,7 +1,5 @@
 project(models CXX)
 
-include(SetupImGui)
-
 set(SHADERS
 	vertex.shader
 	fragment.shader

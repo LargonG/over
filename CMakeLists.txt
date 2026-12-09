@@ -12,11 +12,38 @@ if (POLICY CMP0079)
     cmake_policy(SET CMP0079 NEW)
 endif()
 
+# Catch only C++ standard exceptions
 add_compile_options(/EHsc)
 
 list(APPEND CMAKE_MODULE_PATH
     "${CMAKE_CURRENT_LIST_DIR}/cmake"
 )
+
+include(import_libs)
+include(config_libs)
+
+set(CACHE{OVER_LIBS_DIR} TYPE PATH HELP "Path to libs directory" VALUE "${CMAKE_SOURCE_DIR}/libs")
+
+git_submodules(FOLDERS
+    ${OVER_LIBS_DIR}/fmt
+    ${OVER_LIBS_DIR}/glfw
+    ${OVER_LIBS_DIR}/glm
+
+    ${OVER_LIBS_DIR}/assimp
+    ${OVER_LIBS_DIR}/imgui
+    ${OVER_LIBS_DIR}/stb
+)
+
+config_simple_libs(LIBS
+    fmt
+    glfw
+    glm
+    glad
+)
+
+config_assimp()
+config_imgui()
+config_stb()
 
 add_subdirectory(core)
 add_subdirectory(engine)

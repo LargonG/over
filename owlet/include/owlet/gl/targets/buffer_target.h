@@ -1,4 +1,5 @@
 #pragma once
+
 #include <owlet/debug/gl.h>
 
 /// Use to create BufferTarget implementation

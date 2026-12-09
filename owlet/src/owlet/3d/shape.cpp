@@ -1,12 +1,13 @@
 #include <owlet/3d/shape.h>
 
-#include <glm/geometric.hpp>
 #include <span>
 #include <vector>
 
 #include <owlet/debug/assert.h>
 #include <owlet/debug/require.h>
 #include <owlet/types.h>
+
+#include <glm/geometric.hpp>
 
 namespace owlet::d3 {
 std::vector<int32> ConvertElements(std::span<glm::ivec3> elements) {
@@ -129,9 +130,13 @@ std::vector<glm::vec3> GenerateNormals(const Shape& shape) {
         auto second_vec = shape.vertices[third] - shape.vertices[second];
         auto third_vec = shape.vertices[first] - shape.vertices[third];
 
-        result[first] = glm::normalize(glm::cross(third_vec, first_vec));
-        result[second] = glm::normalize(glm::cross(first_vec, second_vec));
-        result[third] = glm::normalize(glm::cross(second_vec, third_vec));
+        result[first] += glm::cross(third_vec, first_vec);
+        result[second] += glm::cross(first_vec, second_vec);
+        result[third] += glm::cross(second_vec, third_vec);
+    }
+
+    for (auto& x : result) {
+        x = glm::normalize(x);
     }
 
     return result;
