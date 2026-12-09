@@ -16,6 +16,3 @@
 [submodule "libs/stb"]
 	path = libs/stb
 	url = https://github.com/nothings/stb.git
-[submodule "owlet/libs/glad2"]
-	path = owlet/libs/glad2
-	url = git@github.com:LargonG/over-dep-glad2.git
