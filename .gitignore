@@ -1,8 +1,11 @@
+# Environment dirs
 .vs/
 .vscode/
 .idea/
 vcpkg_installed/
+.cache/
 
+# VS & VScode build dirs
 out/
 build/
 

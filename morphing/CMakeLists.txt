@@ -1,7 +1,5 @@
 project(morphing CXX)
 
-include(SetupImGui)
-
 set(SHADERS
 	vertex.shader
 	fragment.shader
@@ -37,6 +35,13 @@ set(SRC
 )
 
 add_executable(${PROJECT_NAME} ${SRC})
+
+set_target_properties(
+	${PROJECT_NAME}
+	PROPERTIES
+		CXX_STANDARD 17
+		CXX_STANDARD_REQUIRED ON
+)
 
 target_link_libraries(${PROJECT_NAME}
 	PRIVATE over::core

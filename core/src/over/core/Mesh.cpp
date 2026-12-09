@@ -1,3 +1,4 @@
+#include <cstddef>
 #include <over/core/Mesh.hpp>
 
 #include <array>
