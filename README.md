@@ -21,18 +21,11 @@ Using Wrapper-Target-View pattern for OpenGL objects.
 
 #### Atmosphere
 
+_For more information see [`atmosphere`](atmosphere)_
+
 [Atmosphere scattering algorithm from gpu gems 2](https://developer.nvidia.com/gpugems/gpugems2/part-ii-shading-lighting-and-shadows/chapter-16-accurate-atmospheric-scattering)
 
-_Current state:_
-- [bug] Non-optimal constants
-
-_Scale factor: 1.5_
-<img width="952" height="889" alt="image" src="https://github.com/user-attachments/assets/40c48fd2-f6c8-4f22-b9ef-11c42fa19203" />
-
-_Scale factor: 1.19_
-<img width="912" height="914" alt="image" src="https://github.com/user-attachments/assets/16fa319d-d383-48d3-846d-d3da0f0f7fa5" />
-
-_For more information see [`atmosphere`](atmosphere)_
+<img width="2523" height="1714" alt="изображение" src="https://github.com/user-attachments/assets/f7a88ff3-5549-495b-96e4-49318a925d9c" />
 
 #### Features
 
