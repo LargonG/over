@@ -28,6 +28,7 @@ git_submodules(FOLDERS
     ${OVER_LIBS_DIR}/fmt
     ${OVER_LIBS_DIR}/glfw
     ${OVER_LIBS_DIR}/glm
+    ${OVER_LIBS_DIR}/glad
 
     ${OVER_LIBS_DIR}/assimp
     ${OVER_LIBS_DIR}/imgui
