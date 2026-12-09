@@ -1,6 +1,15 @@
 project(owlet CXX)
 
-add_subdirectory(libs/glad2)
+include(import_libs)
+
+set(CACHE{OWLET_LIBS_DIR} TYPE PATH HELP "Path to owlet dependency libs" VALUE ${CMAKE_CURRENT_SOURCE_DIR}/libs)
+
+function(config_glad2)
+    add_subdirectory(${OWLET_LIBS_DIR}/glad2)
+endfunction()
+
+git_submodule(FOLDER ${OWLET_LIBS_DIR}/glad2)
+config_glad2()
 
 add_library(${PROJECT_NAME} STATIC)
 add_library(over::${PROJECT_NAME} ALIAS ${PROJECT_NAME})
