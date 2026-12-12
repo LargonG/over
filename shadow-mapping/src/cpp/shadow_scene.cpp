@@ -1,6 +1,13 @@
+#include <owlet/3d/camera.h>
+#include <owlet/3d/transform.h>
+#include <owlet/gl/frame_buffer.h>
+#include <owlet/gl/program.h>
+#include <owlet/gl/shader.h>
+#include <owlet/gl/vertex_array.h>
 #include <shm/shadow_scene.h>
 
 #include <filesystem>
+#include <glm/trigonometric.hpp>
 #include <tuple>
 
 #include <owlet/3d/orthogonal_camera.h>
@@ -26,6 +33,8 @@ namespace shm {
 
 using namespace owlet;
 
+const glm::vec3 point_light_position = {0, 0, 0};
+
 ShadowScene::ShadowScene(owlet::gl::Context* gl)
     : owlet::engine::Scene(gl),
       m_settings(owlet::d3::SpaceSettings{
@@ -33,269 +42,332 @@ ShadowScene::ShadowScene(owlet::gl::Context* gl)
           .global_right = glm::vec3(1.0f, 0.0f, 0.0f),
       }),
       // sunlight
-      m_depth_map(gl),
-      m_depth_map_tbuf(gl),
-      m_light_camera(
-          d3::OrthogonalCamera::Settings{
-              .position = glm::vec3(-10.0f, 10.0f, -10.0f),
-              .target = glm::vec3(0, 0, 0),
-              .box_1 = {-10.0f, -7.f},
-              .box_2 = {10.0f, 4.0f},
-              .clip = {1.0f, 50.0f},
-          },
-          m_settings),
-      // cube object
-      m_cube(gl),
-      m_vcube(gl),
-      m_icube(gl),
-      m_tcube(),
-      // plance object
-      m_plane(gl),
-      m_vplane(gl),
-      m_iplane(gl),
-      m_tplane(),
-      // shaders
-      m_vertex_shader(gl),
-      m_fragment_shader(gl),
-      m_prog(gl),
-      m_material(m_prog),
+      m_cube({
+          .self = gpu::VertexArray(gl),
+          .vbuffer = gpu::Buffer(gl),
+          .ibuffer = gpu::Buffer(gl),
+          .transform = d3::Transform(),
+      }),
+      m_plane({
+          .self = gpu::VertexArray(gl),
+          .vbuffer = gpu::Buffer(gl),
+          .ibuffer = gpu::Buffer(gl),
+          .transform = d3::Transform(),
+      }),
       m_state(gl),
-      // shadow shaders
-      m_shadow_vertex_shader(gl),
-      m_shadow_fragment_shader(gl),
-      m_shadow_program(gl),
-      m_shadow_material(m_shadow_program),
-      // other
-      m_player_camera(m_settings, owlet::objects::Camera::Settings{
-                                      .forward_speed = 10.0f,
-                                      .backward_speed = 2.0f,
-                                      .side_speed = 5.0f,
-                                      .sensitivity = 1.0f,
-                                      .vertical_border = 0.001f,
-                                  }) {
+      m_sun({
+          .camera = d3::OrthogonalCamera(
+              d3::OrthogonalCamera::Settings{
+                  .position = glm::vec3(-10.0f, 10.0f, -10.0f),
+                  .target = glm::vec3(0, 0, 0),
+                  .box_1 = {-10.0f, -7.f},
+                  .box_2 = {10.0f, 4.0f},
+                  .clip = {1.0f, 50.0f},
+              },
+              m_settings),
+          .depth_frame = gpu::FrameBuffer(gl),
+          .depth_texture = gpu::Texture2D(gl),
+          .shader = Shader(gl),    // move ctor
+      }),
+      m_point_light({
+          // non-comfort:
+          // - create 6 different positions that are actually one
+          // - 6 different projection matrices instead of 1
+          // - parameters' copying
+          .views =
+              {
+                  d3::Camera(1.0f, point_light_position, glm::vec3(1, 0, 0), glm::radians(90.0f), 1.0f, 10.0f,
+                             m_settings),
+                  d3::Camera(1.0f, point_light_position, glm::vec3(-1, 0, 0), glm::radians(90.0f), 1.0f, 10.0f,
+                             m_settings),
+                  d3::Camera(1.0f, point_light_position, glm::vec3(0, 1, 0), glm::radians(90.0f), 1.0f, 10.0f,
+                             m_settings),
+                  d3::Camera(1.0f, point_light_position, glm::vec3(0, -1, 0), glm::radians(90.0f), 1.0f, 10.0f,
+                             m_settings),
+                  d3::Camera(1.0f, point_light_position, glm::vec3(0, 0, 1), glm::radians(90.0f), 1.0f, 10.0f,
+                             m_settings),
+                  d3::Camera(1.0f, point_light_position, glm::vec3(0, 0, -1), glm::radians(90.0f), 1.0f, 10.0f,
+                             m_settings),
+              },
+          .depth_frame = gpu::FrameBuffer(gl),
+          .depth_map = gpu::CubeMap(gl),
+      }),
+      m_player({
+          .camera = owlet::objects::Camera(m_settings,
+                                           owlet::objects::Camera::Settings{
+                                               .forward_speed = 10.0f,
+                                               .backward_speed = 2.0f,
+                                               .side_speed = 5.0f,
+                                               .sensitivity = 1.0f,
+                                               .vertical_border = 0.001f,
+                                           }),
+          .shader = Shader(gl),
+      }) {
     glfwSetInputMode(App::Instance()->MainWindow().Raw(), GLFW_CURSOR, GLFW_CURSOR_DISABLED);
     gl->ClearColor(0.0f, 0.0f, 0.0f, 1.0f);
 }
 
 void ShadowScene::Load() {
-    const std::tuple<int32, int32> depth_map_size = std::make_tuple(1024, 1024);
+    // cube
+    {
+        auto shp = d3::Cube();
 
-    m_depth_map_tbuf    // light shadow texture buffer
-        .Alloc(GL_DEPTH_COMPONENT32F, depth_map_size)
-        .Filter(gpu::TextureMinFilter::Near, gpu::TextureMagFilter::Near)
-        .Wrap(gpu::TextureWrap::ToBorder, gpu::TextureWrap::ToBorder)
-        .Border(1.0f, 1.0f, 1.0f, 1.0f)    //
-        ;
+        std::vector<glm::vec2> uv = {
+            {0, 0},    // 0
+            {1, 0},    // 1
+            {1, 1},    // 2
+            {0, 1},    // 3
+            {1, 0},    // 4
+            {0, 0},    // 5
+            {0, 1},    // 6
+            {1, 1},    // 7
+        };
 
-    m_depth_map    // light shadow frame buffer
-        .Attach(GL_DEPTH_ATTACHMENT, 0, m_depth_map_tbuf)
-        .DrawBuffer(GL_NONE)
-        .ReadBuffer(GL_NONE)    //
-        ;
+        auto normals = d3::GenerateNormals(shp);
 
-    debug::Require(m_depth_map.IsValid(GL_FRAMEBUFFER), "Shadow framebuffer is not valid");
+        m_cube
+            .vbuffer                                            //
+            .Alloc(shp.VerticesInBytes()                        //
+                       + uv.size() * sizeof(glm::vec2)          // uv
+                       + normals.size() * sizeof(glm::vec3),    // normals
+                   nullptr, gl::Buffer::Usage::StaticDraw)
+            .Write(0, shp.VerticesInBytes(), shp.vertices.data())
+            .Write(shp.VerticesInBytes(), uv.size() * sizeof(glm::vec2), uv.data())
+            .Write(shp.VerticesInBytes() + uv.size() * sizeof(glm::vec2), normals.size() * sizeof(glm::vec3),
+                   normals.data());
 
-    auto shp = d3::Cube();
+        m_cube
+            .ibuffer    //
+            .Alloc(shp.ElementsInBytes(), shp.elements.data(), gl::Buffer::Usage::StaticDraw);
 
-    std::vector<glm::vec2> cube_uv = {
-        {0, 0},    // 0
-        {1, 0},    // 1
-        {1, 1},    // 2
-        {0, 1},    // 3
-        {1, 0},    // 4
-        {0, 0},    // 5
-        {0, 1},    // 6
-        {1, 1},    // 7
-    };
+        m_cube
+            .self    //
+            .Attach(0, m_cube.vbuffer, 0, sizeof(glm::vec3))
+            .Attach(1, m_cube.vbuffer, shp.VerticesInBytes(), sizeof(glm::vec2))
+            .Attach(2, m_cube.vbuffer, shp.VerticesInBytes() + uv.size() * sizeof(glm::vec2), sizeof(glm::vec3))
+            .AttachIndex(m_cube.ibuffer.As<gpu::IndexBuffer>());
 
-    std::vector<glm::vec2> plane_uv = {
-        {0, 0},    //
-        {1, 0},    //
-        {1, 1},    //
-        {0, 1}     //
-    };
+        m_cube.self
+            .Format(0, GL_FLOAT, 3, 0)    //
+            .Format(1, GL_FLOAT, 2, 0)
+            .Format(2, GL_FLOAT, 3, 0)
+            .BindFormat(0, 0)
+            .BindFormat(1, 1)
+            .BindFormat(2, 2)
+            .Enable(0)
+            .Enable(1)
+            .Enable(2);
+    }
 
-    auto normals = d3::GenerateNormals(shp);
+    // plane
+    {
+        auto shp = d3::Plane();
 
-    m_vcube                                                 //
-        .Alloc(shp.VerticesInBytes()                        //
-                   + cube_uv.size() * sizeof(glm::vec2)     // uv
-                   + normals.size() * sizeof(glm::vec3),    // normals
-               nullptr, gl::Buffer::Usage::StaticDraw)
-        .Write(0, shp.VerticesInBytes(), shp.vertices.data())
-        .Write(shp.VerticesInBytes(), cube_uv.size() * sizeof(glm::vec2), cube_uv.data())
-        .Write(shp.VerticesInBytes() + cube_uv.size() * sizeof(glm::vec2), normals.size() * sizeof(glm::vec3),
-               normals.data());
+        auto normals = d3::GenerateNormals(shp);
 
-    m_icube    //
-        .Alloc(shp.ElementsInBytes(), shp.elements.data(), gl::Buffer::Usage::StaticDraw);
+        std::vector<glm::vec2> uv = {
+            {0, 0},    //
+            {1, 0},    //
+            {1, 1},    //
+            {0, 1}     //
+        };
 
-    m_cube    //
-        .Attach(0, m_vcube, 0, sizeof(glm::vec3))
-        .Attach(1, m_vcube, shp.VerticesInBytes(), sizeof(glm::vec2))
-        .Attach(2, m_vcube, shp.VerticesInBytes() + cube_uv.size() * sizeof(glm::vec2), sizeof(glm::vec3))
-        .AttachIndex(m_icube.As<gpu::IndexBuffer>());
+        m_plane.vbuffer.Alloc(
+            shp.VerticesInBytes() + uv.size() * sizeof(glm::vec2) + normals.size() * sizeof(glm::vec3), nullptr,
+            gpu::Buffer::Usage::StaticDraw);
+        m_plane.vbuffer.Write(0, shp.VerticesInBytes(), shp.vertices.data());
+        m_plane.vbuffer.Write(shp.VerticesInBytes(), uv.size() * sizeof(glm::vec2), uv.data());
+        m_plane.vbuffer.Write(shp.VerticesInBytes() + uv.size() * sizeof(glm::vec2), normals.size() * sizeof(glm::vec3),
+                              normals.data());
+        m_plane.ibuffer.Alloc(shp.ElementsInBytes(), shp.elements.data(), gpu::Buffer::Usage::StaticDraw);
 
-    m_cube
-        .Format(0, GL_FLOAT, 3, 0)    //
-        .Format(1, GL_FLOAT, 2, 0)
-        .Format(2, GL_FLOAT, 3, 0)
-        .BindFormat(0, 0)
-        .BindFormat(1, 1)
-        .BindFormat(2, 2)
-        .Enable(0)
-        .Enable(1)
-        .Enable(2);
+        m_plane
+            .self    //
+            .Attach(0, m_plane.vbuffer, 0, sizeof(glm::vec3))
+            .Attach(1, m_plane.vbuffer, shp.VerticesInBytes(), sizeof(glm::vec2))
+            .Attach(2, m_plane.vbuffer,    //
+                    shp.VerticesInBytes() + uv.size() * sizeof(glm::vec2), sizeof(glm::vec3))
+            .AttachIndex(m_plane.ibuffer.As<gpu::IndexBuffer>());
 
-    auto plane_shape = d3::Plane();
+        m_plane
+            .self    //
+            .Format(0, GL_FLOAT, 3, 0)
+            .Format(1, GL_FLOAT, 2, 0)
+            .Format(2, GL_FLOAT, 3, 0)
+            .BindFormat(0, 0)
+            .BindFormat(1, 1)
+            .BindFormat(2, 2)
+            .Enable(0)
+            .Enable(1)
+            .Enable(2);
 
-    auto plane_normals = d3::GenerateNormals(plane_shape);
+        m_plane.transform.position -= glm::vec3(0, 2, 0);
+        m_plane.transform.scale *= 5.0;
+    }
 
-    m_vplane.Alloc(
-        plane_shape.VerticesInBytes() + plane_uv.size() * sizeof(glm::vec2) + plane_normals.size() * sizeof(glm::vec3),
-        nullptr, gpu::Buffer::Usage::StaticDraw);
-    m_vplane.Write(0, plane_shape.VerticesInBytes(), plane_shape.vertices.data());
-    m_vplane.Write(plane_shape.VerticesInBytes(), plane_uv.size() * sizeof(glm::vec2), plane_uv.data());
-    m_vplane.Write(plane_shape.VerticesInBytes() + plane_uv.size() * sizeof(glm::vec2),
-                   plane_normals.size() * sizeof(glm::vec3), plane_normals.data());
-    m_iplane.Alloc(plane_shape.ElementsInBytes(), plane_shape.elements.data(), gpu::Buffer::Usage::StaticDraw);
+    // player shaders
+    {
+        using owlet::utils::ReadFile;
+        using std::filesystem::current_path;
 
-    m_plane    //
-        .Attach(0, m_vplane, 0, sizeof(glm::vec3))
-        .Attach(1, m_vplane, plane_shape.VerticesInBytes(), sizeof(glm::vec2))
-        .Attach(2, m_vplane,    //
-                plane_shape.VerticesInBytes() + plane_uv.size() * sizeof(glm::vec2), sizeof(glm::vec3))
-        .AttachIndex(m_iplane.As<gpu::IndexBuffer>());
+        m_player.shader.vertex.Sources({ReadFile(current_path() / "glsl/cube.vert")});
+        m_player.shader.fragment.Sources({ReadFile(current_path() / "glsl/cube.frag")});
 
-    m_plane    //
-        .Format(0, GL_FLOAT, 3, 0)
-        .Format(1, GL_FLOAT, 2, 0)
-        .Format(2, GL_FLOAT, 3, 0)
-        .BindFormat(0, 0)
-        .BindFormat(1, 1)
-        .BindFormat(2, 2)
-        .Enable(0)
-        .Enable(1)
-        .Enable(2);
+        m_player.shader.vertex.Compile();
+        m_player.shader.fragment.Compile();
 
-    m_tplane.position -= glm::vec3(0, 2, 0);
-    m_tplane.scale *= 5.0;
-    // compile shaders
-    using owlet::utils::ReadFile;
-    using std::filesystem::current_path;
+        debug::Require(m_player.shader.vertex.IsCompiled() && m_player.shader.fragment.IsCompiled(),
+                       fmt::format("Shaders should be compiled\nVertex: {}\nFragment:{}",
+                                   m_player.shader.vertex.InfoLog(), m_player.shader.fragment.InfoLog()));
 
-    m_vertex_shader.Sources({ReadFile(current_path() / "glsl/cube.vert")});
-    m_fragment_shader.Sources({ReadFile(current_path() / "glsl/cube.frag")});
+        m_player.shader
+            .program    //
+            .Attach(m_player.shader.vertex)
+            .Attach(m_player.shader.fragment)
+            .Link();
+        debug::Require(m_player.shader.program.IsLinked(),
+                       fmt::format("Link error: {}", m_player.shader.program.InfoLog()));
 
-    m_vertex_shader.Compile();
-    m_fragment_shader.Compile();
-    debug::Require(m_vertex_shader.IsCompiled() && m_fragment_shader.IsCompiled(),
-                   fmt::format("Shaders should be compiled\nVertex: {}\nFragment:{}", m_vertex_shader.InfoLog(),
-                               m_fragment_shader.InfoLog()));
+        m_player.shader.material.Refresh()
+            .Track("u_mvp.model")
+            .Track("u_mvp.view")
+            .Track("u_mvp.projection")
+            .Track("u_depth_map_material", false)
+            .Track("u_light_space", false)
+            .Track("u_light_position", false)
+            .Track("u_camera_position", false);
+    }
 
-    m_prog    //
-        .Attach(m_vertex_shader)
-        .Attach(m_fragment_shader)
-        .Link();
+    // sun light
+    {
+        const std::tuple<int32, int32> depth_map_size = std::make_tuple(1024, 1024);
 
-    debug::Require(m_prog.IsLinked(), fmt::format("Link error: {}", m_prog.InfoLog()));
+        m_sun
+            .depth_texture    // light shadow texture buffer
+            .Alloc(GL_DEPTH_COMPONENT32F, depth_map_size)
+            .Filter(gpu::TextureMinFilter::Linear, gpu::TextureMagFilter::Linear)
+            .Wrap(gpu::TextureWrap::ToBorder, gpu::TextureWrap::ToBorder)
+            .Border(1.0f, 1.0f, 1.0f, 1.0f)    //
+            ;
 
-    m_material.Refresh()
-        .Track("u_mvp.model")
-        .Track("u_mvp.view")
-        .Track("u_mvp.projection")
-        .Track("u_depth_map_material", false)
-        .Track("u_light_space", false)
-        .Track("u_light_position", false)
-        .Track("u_camera_position", false);
+        m_sun
+            .depth_frame    // light shadow frame buffer
+            .Attach(GL_DEPTH_ATTACHMENT, 0, m_sun.depth_texture)
+            .DrawBuffer(GL_NONE)
+            .ReadBuffer(GL_NONE)    //
+            ;
 
-    m_shadow_vertex_shader.Sources({ReadFile(current_path() / "glsl/depth_map.vert")});
-    m_shadow_fragment_shader.Sources({ReadFile(current_path() / "glsl/depth_map.frag")});
+        debug::Require(m_sun.depth_frame.IsValid(GL_FRAMEBUFFER), "Shadow framebuffer is not valid");
 
-    m_shadow_vertex_shader.Compile();
-    m_shadow_fragment_shader.Compile();
-    debug::Require(m_shadow_vertex_shader.IsCompiled() && m_shadow_fragment_shader.IsCompiled(),
-                   fmt::format(                                                   //
-                       "Shaders should be compiled\nVertex: {}\nFragment: {}",    //
-                       m_shadow_vertex_shader.InfoLog(),                          //
-                       m_shadow_fragment_shader.InfoLog()));
+        using owlet::utils::ReadFile;
+        using std::filesystem::current_path;
 
-    m_shadow_program    //
-        .Attach(m_shadow_vertex_shader)
-        .Attach(m_shadow_fragment_shader)
-        .Link();
+        m_sun.shader.vertex.Sources({ReadFile(current_path() / "glsl/depth_map.vert")});
+        m_sun.shader.fragment.Sources({ReadFile(current_path() / "glsl/depth_map.frag")});
 
-    debug::Require(m_shadow_program.IsLinked(), fmt::format("Link error: {}", m_shadow_program.InfoLog()));
+        m_sun.shader.vertex.Compile();
+        m_sun.shader.fragment.Compile();
 
-    m_shadow_material    //
-        .Refresh()
-        .Track("u_mvp.model")
-        .Track("u_mvp.view")
-        .Track("u_mvp.projection");
+        debug::Require(m_sun.shader.vertex.IsCompiled() && m_sun.shader.fragment.IsCompiled(),
+                       fmt::format(                                                   //
+                           "Shaders should be compiled\nVertex: {}\nFragment: {}",    //
+                           m_sun.shader.vertex.InfoLog(),                             //
+                           m_sun.shader.fragment.InfoLog()));
+        m_sun.shader
+            .program    //
+            .Attach(m_sun.shader.vertex)
+            .Attach(m_sun.shader.fragment)
+            .Link();
+        debug::Require(m_sun.shader.program.IsLinked(), fmt::format("Link error: {}", m_sun.shader.program.InfoLog()));
+
+        m_sun.shader
+            .material    //
+            .Refresh()
+            .Track("u_mvp.model")
+            .Track("u_mvp.view")
+            .Track("u_mvp.projection");
+    }
 
     m_state.Enable({GL_DEPTH_TEST, GL_CULL_FACE});
+
+    // point light intialization
+    {
+        auto& light = m_point_light;
+
+        light.depth_map.Alloc(GL_DEPTH_COMPONENT32F, 1000)
+            .Wrap(gpu::TextureWrap::ToBorder, gpu::TextureWrap::ToBorder)
+            .Filter(gpu::TextureMinFilter::Linear, gpu::TextureMagFilter::Linear)
+            .Border(0.0f, 0.0f, 0.0f, 1.0f);
+
+        light.depth_frame.Attach(GL_DEPTH_ATTACHMENT, 0, light.depth_map);
+        light.depth_frame.DrawBuffer(GL_NONE);
+        light.depth_frame.ReadBuffer(GL_NONE);
+
+        debug::Require(light.depth_frame.IsValid(GL_FRAMEBUFFER), "Point light with cubemap bounded");
+    }
 }
 
 void ShadowScene::Unload() {}
 
 void ShadowScene::Update(float dt) {
-    m_player_camera.Commit(dt);
+    m_player.camera.Commit(dt);
 
     auto draw = [&](gpu::Material& mat) {
-        mat.UpdateUniform("u_mvp.model", m_tcube.Matrix(m_settings));
+        mat.UpdateUniform("u_mvp.model", m_cube.transform.Matrix(m_settings));
 
-        m_cube.Bind();
-        m_cube.GL()->DrawElements(GL_TRIANGLES, static_cast<GLsizei>(m_icube.Size<int32>()), GL_UNSIGNED_INT, nullptr);
-        m_cube.Unbind();
+        m_cube.self.Bind();
+        m_cube.self.GL()->DrawElements(GL_TRIANGLES, static_cast<GLsizei>(m_cube.ibuffer.Size<int32>()),
+                                       GL_UNSIGNED_INT, nullptr);
+        m_cube.self.Unbind();
 
-        mat.UpdateUniform("u_mvp.model", m_tplane.Matrix(m_settings));
+        mat.UpdateUniform("u_mvp.model", m_plane.transform.Matrix(m_settings));
 
-        m_plane.Bind();
-        m_plane.GL()->DrawElements(GL_TRIANGLES, static_cast<GLsizei>(m_iplane.Size<int32>()), GL_UNSIGNED_INT,
-                                   nullptr);
-        m_plane.Unbind();
+        m_plane.self.Bind();
+        m_plane.self.GL()->DrawElements(GL_TRIANGLES, static_cast<GLsizei>(m_plane.ibuffer.Size<int32>()),
+                                        GL_UNSIGNED_INT, nullptr);
+        m_plane.self.Unbind();
     };
 
     {
-        m_shadow_program.Use();
-        auto [width, height] = m_depth_map_tbuf.Size();
-        m_shadow_program.GL()->Viewport(0, 0, static_cast<GLsizei>(width), static_cast<GLsizei>(height));
+        m_sun.shader.program.Use();
+        auto [width, height] = m_sun.depth_texture.Size();
+        m_sun.shader.program.GL()->Viewport(0, 0, static_cast<GLsizei>(width), static_cast<GLsizei>(height));
 
-        m_depth_map.Bind(nullptr, GL_FRAMEBUFFER);
-        m_shadow_program.GL()->Clear(GL_DEPTH_BUFFER_BIT);
+        m_sun.depth_frame.Bind(nullptr, GL_FRAMEBUFFER);
+        m_sun.shader.program.GL()->Clear(GL_DEPTH_BUFFER_BIT);
 
-        m_shadow_material.UpdateUniform("u_mvp.view", m_light_camera.ViewMatrix());
-        m_shadow_material.UpdateUniform("u_mvp.projection", m_light_camera.ProjectionMatrix());
+        m_sun.shader.material.UpdateUniform("u_mvp.view", m_sun.camera.ViewMatrix());
+        m_sun.shader.material.UpdateUniform("u_mvp.projection", m_sun.camera.ProjectionMatrix());
 
         m_state.Begin(nullptr);
         m_state.GL()->CullFace(GL_FRONT);
-        draw(m_shadow_material);
+        draw(m_sun.shader.material);
         m_state.GL()->CullFace(GL_BACK);
         m_state.End();
 
-        m_depth_map.Unbind();
+        m_sun.depth_frame.Unbind();
     }
 
     {
-        m_prog.Use();
+        m_player.shader.program.Use();
         auto [window_width, window_height] = App::Instance()->MainWindow().Size();
-        m_prog.GL()->Viewport(0, 0, window_width, window_height);
+        m_player.shader.program.GL()->Viewport(0, 0, window_width, window_height);
 
-        m_prog.GL()->Clear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        m_player.shader.program.GL()->Clear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-        m_material.UpdateUniform("u_mvp.view", m_player_camera.GetCamera().ViewMatrix());
-        m_material.UpdateUniform("u_mvp.projection", m_player_camera.GetCamera().ProjectionMatrix());
-        m_material.UpdateSampler("u_depth_map_material", 0);
-        m_material.UpdateUniform("u_light_space", m_light_camera.ViewProjectionMatrix());
-        auto light_pos = m_light_camera.position;
-        m_material.UpdateUniform("u_light_position", light_pos.x, light_pos.y, light_pos.z);
-        auto pos = m_player_camera.GetTransform().position;
-        m_material.UpdateUniform("u_camera_position", pos.x, pos.y, pos.z);
+        m_player.shader.material.UpdateUniform("u_mvp.view", m_player.camera.GetCamera().ViewMatrix());
+        m_player.shader.material.UpdateUniform("u_mvp.projection", m_player.camera.GetCamera().ProjectionMatrix());
+        m_player.shader.material.UpdateSampler("u_depth_map_material", 0);
+        m_player.shader.material.UpdateUniform("u_light_space", m_sun.camera.ViewProjectionMatrix());
+        auto light_pos = m_sun.camera.position;
+        m_player.shader.material.UpdateUniform("u_light_position", light_pos.x, light_pos.y, light_pos.z);
+        auto pos = m_player.camera.GetTransform().position;
+        m_player.shader.material.UpdateUniform("u_camera_position", pos.x, pos.y, pos.z);
 
-        m_depth_map_tbuf.AttachUniform(0);
+        m_sun.depth_texture.AttachUniform(0);
 
         m_state.Begin(nullptr);
-        draw(m_material);
+        draw(m_player.shader.material);
         m_state.End();
     }
 }
@@ -303,11 +375,11 @@ void ShadowScene::Update(float dt) {
 void ShadowScene::OnCursorPositionChanged(float dx, float dy) {
     auto [width, height] = App::Instance()->MainWindow().Size();
 
-    m_player_camera.ObserveMouseMovement(dx, dy, width, height);
+    m_player.camera.ObserveMouseMovement(dx, dy, width, height);
 }
 
 void ShadowScene::OnInput(int32 key_code, int32 scan_code, int32 action, int32 mode) {
-    m_player_camera.ObserveKeyEvents(key_code, scan_code, action, mode);
+    m_player.camera.ObserveKeyEvents(key_code, scan_code, action, mode);
 
     if (key_code == GLFW_KEY_ESCAPE) {
         App::Instance()->MainWindow().SetShouldClose(true);

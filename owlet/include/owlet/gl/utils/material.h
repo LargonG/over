@@ -29,7 +29,7 @@ struct Material {
 
     Material& Track(const std::string& name, bool required = true);
 
-    Material& Rebind(Program& new_program);
+    Material& Rebind(Program* new_program);
     Material& Refresh();
 
     bool ContainsUniform(const std::string& name);

@@ -11,6 +11,7 @@
 namespace owlet::gl {
 
 struct Texture2D;
+struct CubeMap;
 struct Texture2DMultiSample;
 
 struct SimpleFrameBufferAllocator : FrameBufferAllocator {
@@ -45,6 +46,7 @@ struct FrameBuffer : Object<FrameBufferId> {
 
     FrameBuffer& Attach(GLenum target, RenderBuffer&);
     FrameBuffer& Attach(GLenum target, int32 level, Texture2D&);
+    FrameBuffer& Attach(GLenum target, int32 level, CubeMap&);
     FrameBuffer& Attach(GLenum target, Texture2DMultiSample&);
 
     FrameBuffer& DrawBuffer(GLenum target);

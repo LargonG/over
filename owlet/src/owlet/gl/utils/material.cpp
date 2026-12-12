@@ -16,8 +16,8 @@
 
 namespace owlet::gl {
 
-Material::Material(Program& program) : m_program(), m_uniforms() {
-    Rebind(program);
+Material::Material(Program& program) : m_program(&program), m_uniforms() {
+    Refresh();
 }
 
 bool Material::UniformExists(const std::string& name) const noexcept {
@@ -33,13 +33,18 @@ Material& Material::Track(const std::string& name, bool required) {
     return *this;
 }
 
-Material& Material::Rebind(Program& new_program) {
-    m_program = &new_program;
+Material& Material::Rebind(Program* new_program) {
+    m_program = new_program;
 
+    if (not m_program) {
+        return *this;
+    }
     return Refresh();
 }
 
 Material& Material::Refresh() {
+    debug::Require(m_program, "Program is null");
+
     auto uniforms = m_program->ActiveUniforms();
 
     // todo: reimplement

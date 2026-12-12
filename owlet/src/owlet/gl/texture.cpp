@@ -134,8 +134,8 @@ Texture2D& Texture2D::AttachUniform(int32 unit) {
 CubeMap::CubeMap(Context* gl, TextureAllocator* alloc)
     : Texture(
           gl, [](Context* gl) { return gl->DefaultCubeMapAllocator(); }, alloc),
-      m_size(0),
       m_format(GL_RGB32F),
+      m_size(0),
       m_levels(0),
       m_initialized(false) {}
 
@@ -143,7 +143,9 @@ CubeMap& CubeMap::Alloc(GLenum internal_format, usize size, usize levels) {
     debug::Require(!m_initialized, "Immutable storage cannot be reallocated, create new cubemap");
     auto* gl = GL();
 
-    gl->TextureStorage2D(RawId(), static_cast<GLsizei>(levels), internal_format, static_cast<GLsizei>(size),
+    auto raw_id = RawId();
+
+    gl->TextureStorage2D(raw_id, static_cast<GLsizei>(levels), internal_format, static_cast<GLsizei>(size),
                          static_cast<GLsizei>(size));
     debug::GLCheckError(gl);
 

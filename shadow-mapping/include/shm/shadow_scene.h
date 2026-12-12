@@ -1,11 +1,16 @@
 #pragma once
 
+#include <array>
+#include <utility>
+
+#include <owlet/3d/camera.h>
 #include <owlet/3d/core.h>
 #include <owlet/3d/orthogonal_camera.h>
 #include <owlet/3d/transform.h>
 #include <owlet/controllers/fpv_controller.h>
 #include <owlet/engine/scene.h>
 #include <owlet/gl/buffer.h>
+#include <owlet/gl/context.h>
 #include <owlet/gl/frame_buffer.h>
 #include <owlet/gl/program.h>
 #include <owlet/gl/shader.h>
@@ -22,10 +27,72 @@ namespace shm {
 using owlet::int32;
 
 namespace gpu = owlet::gl;
+namespace d3 = owlet::d3;
+
+struct Geometry {
+    gpu::VertexArray self;
+    gpu::Buffer vbuffer;
+    gpu::Buffer ibuffer;
+    d3::Transform transform;
+};
+
+struct Shader {
+    gpu::VertexShader vertex;
+    gpu::FragmentShader fragment;
+    gpu::Program program;
+    gpu::Material material;
+
+    Shader(gpu::Context* gl) : vertex(gl), fragment(gl), program(gl), material(program) {}
+
+    Shader(Shader&& other) noexcept
+        : vertex(std::move(other.vertex)),
+          fragment(std::move(other.fragment)),
+          program(std::move(other.program)),
+          material(other.material) {
+        material.Rebind(&program);
+        other.material.Rebind(nullptr);
+    }
+
+    Shader& operator=(Shader&& other) noexcept {
+        if (this == &other) {
+            return *this;
+        }
+
+        std::swap(vertex, other.vertex);
+        std::swap(fragment, other.fragment);
+        std::swap(program, other.program);
+        std::swap(material, other.material);
+        material.Rebind(&program);
+        other.material.Rebind(nullptr);
+
+        return *this;
+    }
+};
+
+struct DirectionalLight {
+    d3::OrthogonalCamera camera;
+
+    gpu::FrameBuffer depth_frame;
+    gpu::Texture2D depth_texture;
+
+    Shader shader;
+};
+
+struct PointLight {
+    std::array<d3::Camera, 6> views;
+    gpu::FrameBuffer depth_frame;
+    gpu::CubeMap depth_map;
+};
+
+struct Player {
+    owlet::objects::Camera camera;
+
+    Shader shader;
+};
 
 struct ShadowScene : owlet::engine::Scene {
   public:
-    ShadowScene(owlet::gl::Context* gl);
+    ShadowScene(gpu::Context* gl);
 
     void Load() override;
     void Unload() override;
@@ -36,35 +103,16 @@ struct ShadowScene : owlet::engine::Scene {
     void OnInput(int32 key_code, int32 scan_code, int32 action, int32 mode) override;
 
   protected:
-    owlet::d3::SpaceSettings m_settings;
+    d3::SpaceSettings m_settings;
 
-    gpu::FrameBuffer m_depth_map;
-    gpu::Texture2D m_depth_map_tbuf;
+    Geometry m_cube;
+    Geometry m_plane;
 
-    owlet::d3::OrthogonalCamera m_light_camera;
-
-    gpu::VertexArray m_cube;
-    gpu::Buffer m_vcube;
-    gpu::Buffer m_icube;
-    owlet::d3::Transform m_tcube;
-
-    gpu::VertexArray m_plane;
-    gpu::Buffer m_vplane;
-    gpu::Buffer m_iplane;
-    owlet::d3::Transform m_tplane;
-
-    gpu::VertexShader m_vertex_shader;
-    gpu::FragmentShader m_fragment_shader;
-
-    gpu::Program m_prog;
-    gpu::Material m_material;
     gpu::State m_state;
 
-    gpu::VertexShader m_shadow_vertex_shader;
-    gpu::FragmentShader m_shadow_fragment_shader;
-    gpu::Program m_shadow_program;
-    gpu::Material m_shadow_material;
+    DirectionalLight m_sun;
+    PointLight m_point_light;
 
-    owlet::objects::Camera m_player_camera;
+    Player m_player;
 };
 }    // namespace shm

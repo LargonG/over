@@ -1,5 +1,6 @@
 #pragma once
 
+#include <owlet/debug/assert.h>
 #include <owlet/gl/allocator.h>
 #include <owlet/gl/memory.h>
 
@@ -49,7 +50,9 @@ struct Program : Object<ProgramId> {
 
     std::string InfoLog();
 
-    GLint GetParameter(Parameter param) { return Parameter(m_handler.Context(), m_handler.Get(), param); }
+    GLint GetParameter(Parameter param) {
+        return Parameter(m_handler.Context(), m_handler.Get(), static_cast<GLenum>(param));
+    }
 
     [[nodiscard]] std::span<VertexShader* const> VertexSources() const noexcept { return m_vertex_part; }
     [[nodiscard]] std::span<FragmentShader* const> FragmentSources() const noexcept { return m_fragment_part; }
@@ -82,9 +85,6 @@ struct Program : Object<ProgramId> {
     std::vector<VertexShader*> m_vertex_part;
     std::vector<FragmentShader*> m_fragment_part;
 
-    static GLint Parameter(Context* gl, ProgramId id, Parameter param) {
-        return Parameter(gl, id, static_cast<GLenum>(param));
-    }
     static GLint Parameter(Context*, ProgramId, GLenum param);
 };
 }    // namespace owlet::gl

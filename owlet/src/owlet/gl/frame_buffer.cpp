@@ -13,8 +13,8 @@ namespace owlet::gl {
 RenderBuffer::RenderBuffer(Context* gl, RenderBufferAllocator* alloc)
     : Object(
           gl, [](Context* gl) { return gl->DefaultRenderBufferAllocator(); }, alloc),
-      m_size(0, 0),
       m_format(GL_DEPTH24_STENCIL8),
+      m_size(0, 0),
       m_initialized(false) {}
 
 RenderBuffer& RenderBuffer::Alloc(GLenum internal_format, std::tuple<usize, usize> size) {
@@ -24,6 +24,7 @@ RenderBuffer& RenderBuffer::Alloc(GLenum internal_format, std::tuple<usize, usiz
     auto [size_x, size_y] = size;
 
     gl->NamedRenderbufferStorage(RawId(), internal_format, static_cast<GLsizei>(size_x), static_cast<GLsizei>(size_y));
+    debug::GLCheckError(gl);
 
     m_format = internal_format;
     m_size = size;
@@ -60,6 +61,15 @@ FrameBuffer& FrameBuffer::Attach(GLenum target, Texture2DMultiSample& texture) {
     auto* gl = GL();
 
     gl->NamedFramebufferTexture(RawId(), target, static_cast<GLuint>(texture.Id()), 0);
+    debug::GLCheckError(gl);
+
+    return *this;
+}
+
+FrameBuffer& FrameBuffer::Attach(GLenum target, int32 level, CubeMap& texture) {
+    auto* gl = GL();
+
+    gl->NamedFramebufferTexture(RawId(), target, static_cast<GLuint>(texture.Id()), level);
     debug::GLCheckError(gl);
 
     return *this;

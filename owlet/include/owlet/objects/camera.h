@@ -9,6 +9,7 @@
 #include <owlet/types.h>
 
 #include <glm/glm.hpp>
+#include <utility>
 
 namespace owlet::objects {
 struct Camera {
@@ -36,6 +37,34 @@ struct Camera {
 
   public:
     Camera(d3::SpaceSettings&, Settings);
+
+    Camera(const Camera&) = delete;
+
+    Camera(Camera&& other) noexcept
+        : m_transform(),
+          m_camera(other.m_camera),
+          m_controller(other.m_controller),
+          m_movement(),
+          m_rotation_movement() {
+        *this = std::move(other);
+    }
+
+    Camera& operator=(Camera&& other) noexcept {
+        if (this == &other) {
+            return *this;
+        }
+
+        using std::swap;
+        swap(m_transform, other.m_transform);
+        swap(m_camera, other.m_camera);
+        swap(m_controller, other.m_controller);
+        swap(m_movement, other.m_movement);
+        swap(m_rotation_movement, other.m_rotation_movement);
+
+        m_controller.Rebind(&m_transform, &m_camera);
+
+        return *this;
+    }
 
     void Commit(float dt);
     void Accumulate(glm::vec2 movement, glm::vec2 rotation_movement);

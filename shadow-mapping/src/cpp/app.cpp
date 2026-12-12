@@ -24,6 +24,8 @@ App::App() : owlet::utils::DefaultApp() {
             .default_buffer_allocator = std::make_unique<owlet::gl::SimpleBufferAllocator>(),
             .default_texture_2d_allocator =
                 std::make_unique<owlet::gl::SimpleTextureAllocator>(owlet::gl::TextureType::Texture2D),
+            .default_cube_map_allocator =
+                std::make_unique<owlet::gl::SimpleTextureAllocator>(owlet::gl::TextureType::CubeMap),
             .default_render_buffer_allocator = std::make_unique<owlet::gl::SimpleRenderBufferAllocator>(),
             .default_frame_buffer_allocator = std::make_unique<owlet::gl::SimpleFrameBufferAllocator>(),
             .default_vertex_array_allocator = std::make_unique<owlet::gl::SimpleVertexArrayAllocator>(),
