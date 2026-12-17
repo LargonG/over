@@ -19,22 +19,18 @@ Rendering 'engine', OOP wrapper over multi-context OpenGL DSA model.
 Depth-based shadow mapping. 
 - Directional light
 - Point light (cubemap)
-- Forward pass
+- Forward rendering
 
 <img width="3286" height="1849" alt="изображение" src="https://github.com/user-attachments/assets/92da715c-3ace-41ac-9d0a-88d4be4e0fdc" />
 
-## Over core
+## Over core/engine
+_`C++17`, `OpenGL 3.0`, `glad`_
 
-First implementation of over "core" module. `engine` is the addition for `core` part.
+Legacy wrapper over OpenGL 3.0, single context.
 
-Using Wrapper-Target-View pattern for OpenGL objects.
-- Wrapper - who owns?
-- Target - to what target?
-- View - what to do?
+_(Forward rendering in all examples below)_
 
-### Used in
-
-#### Atmosphere
+### Atmosphere
 
 _For more information see [`atmosphere`](atmosphere)_
 
@@ -42,7 +38,7 @@ _For more information see [`atmosphere`](atmosphere)_
 
 <img width="2523" height="1714" alt="изображение" src="https://github.com/user-attachments/assets/f7a88ff3-5549-495b-96e4-49318a925d9c" />
 
-#### Features
+### Features
 
 _Tested use of (or implemented)_
 - FrameBuffer: Texture, RenderBuffer
@@ -62,7 +58,7 @@ _Controls_:
 
 _For more information see [`features`](features)_
 
-#### Other
+### Other
 
 * Basics - first try of [OpenGL](learnopengl.com) tutorial
 * Lighting - lighting chapter
