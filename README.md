@@ -8,6 +8,21 @@ Over is...
 - [OpenGL](https://learnopengl.com) tutorial realization
 - Render test environment
 
+## Owlet
+
+_`C++20`; `OpenGL 4.6`; `glad2`._
+
+Rendering 'engine', OOP wrapper over multi-context OpenGL DSA model.
+
+### Shadow mapping
+
+Depth-based shadow mapping. 
+- Directional light
+- Point light (cubemap)
+- Forward pass
+
+<img width="3286" height="1849" alt="изображение" src="https://github.com/user-attachments/assets/92da715c-3ace-41ac-9d0a-88d4be4e0fdc" />
+
 ## Over core
 
 First implementation of over "core" module. `engine` is the addition for `core` part.
