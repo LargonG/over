@@ -33,6 +33,7 @@ struct Context : GladGLContext {
         std::unique_ptr<FrameBufferAllocator> default_frame_buffer_allocator = nullptr;
         std::unique_ptr<VertexArrayAllocator> default_vertex_array_allocator = nullptr;
         std::unique_ptr<ShaderAllocator> default_vertex_shader_allocator = nullptr;
+        std::unique_ptr<ShaderAllocator> default_geometry_shader_allocator = nullptr;
         std::unique_ptr<ShaderAllocator> default_fragment_shader_allocator = nullptr;
         std::unique_ptr<ProgramAllocator> default_program_allocator = nullptr;
     };
@@ -68,6 +69,10 @@ struct Context : GladGLContext {
 
     [[nodiscard]] auto* DefaultProgramAllocator() const noexcept {
         return m_allocators.default_program_allocator.get();
+    }
+
+    [[nodiscard]] auto* DefaultGeometryShaderAllocator() const noexcept {
+        return m_allocators.default_geometry_shader_allocator.get();
     }
 
   private:

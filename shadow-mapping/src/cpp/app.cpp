@@ -1,3 +1,5 @@
+#include <owlet/gl/allocator.h>
+#include <owlet/gl/shader.h>
 #include <shm/app.h>
 
 #include <memory>
@@ -30,6 +32,7 @@ App::App() : owlet::utils::DefaultApp() {
             .default_frame_buffer_allocator = std::make_unique<owlet::gl::SimpleFrameBufferAllocator>(),
             .default_vertex_array_allocator = std::make_unique<owlet::gl::SimpleVertexArrayAllocator>(),
             .default_vertex_shader_allocator = std::make_unique<owlet::gl::SimpleShaderAllocator>(GL_VERTEX_SHADER),
+            .default_geometry_shader_allocator = std::make_unique<owlet::gl::SimpleShaderAllocator>(GL_GEOMETRY_SHADER),
             .default_fragment_shader_allocator = std::make_unique<owlet::gl::SimpleShaderAllocator>(GL_FRAGMENT_SHADER),
             .default_program_allocator = std::make_unique<owlet::gl::SimpleProgramAllocator>(),
         });

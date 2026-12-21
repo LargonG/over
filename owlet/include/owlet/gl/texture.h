@@ -88,12 +88,14 @@ struct CubeMap : Texture {
     CubeMap& Write(int32 face, int32 level, std::tuple<int32, int32> offset, std::tuple<usize, usize> size,
                    GLenum format, GLenum type, const void* data);
 
-    CubeMap& Wrap(TextureWrap, TextureWrap);
+    CubeMap& Wrap(TextureWrap, TextureWrap, TextureWrap);
     CubeMap& Filter(TextureMinFilter, TextureMagFilter);
 
     CubeMap& Bake();
 
     CubeMap& AttachUniform(int32 unit);
+
+    auto Size() const noexcept { return m_size; }
 
   private:
     GLenum m_format;

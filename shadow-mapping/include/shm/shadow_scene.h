@@ -38,14 +38,17 @@ struct Geometry {
 
 struct Shader {
     gpu::VertexShader vertex;
+    gpu::GeometryShader geometry;
     gpu::FragmentShader fragment;
+
     gpu::Program program;
     gpu::Material material;
 
-    Shader(gpu::Context* gl) : vertex(gl), fragment(gl), program(gl), material(program) {}
+    Shader(gpu::Context* gl) : vertex(gl), geometry(gl), fragment(gl), program(gl), material(program) {}
 
     Shader(Shader&& other) noexcept
         : vertex(std::move(other.vertex)),
+          geometry(std::move(other.geometry)),
           fragment(std::move(other.fragment)),
           program(std::move(other.program)),
           material(other.material) {
@@ -59,6 +62,7 @@ struct Shader {
         }
 
         std::swap(vertex, other.vertex);
+        std::swap(geometry, other.geometry);
         std::swap(fragment, other.fragment);
         std::swap(program, other.program);
         std::swap(material, other.material);
@@ -82,6 +86,8 @@ struct PointLight {
     std::array<d3::Camera, 6> views;
     gpu::FrameBuffer depth_frame;
     gpu::CubeMap depth_map;
+
+    Shader shader;
 };
 
 struct Player {

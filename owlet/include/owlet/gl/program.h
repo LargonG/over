@@ -3,6 +3,7 @@
 #include <owlet/debug/assert.h>
 #include <owlet/gl/allocator.h>
 #include <owlet/gl/memory.h>
+#include <owlet/gl/shader.h>
 
 #include <span>
 #include <string>
@@ -44,6 +45,7 @@ struct Program : Object<ProgramId> {
 
     Program& Attach(VertexShader&);
     Program& Attach(FragmentShader&);
+    Program& Attach(GeometryShader&);
 
     void Link();
     bool IsLinked();
@@ -56,6 +58,7 @@ struct Program : Object<ProgramId> {
 
     [[nodiscard]] std::span<VertexShader* const> VertexSources() const noexcept { return m_vertex_part; }
     [[nodiscard]] std::span<FragmentShader* const> FragmentSources() const noexcept { return m_fragment_part; }
+    [[nodiscard]] std::span<GeometryShader* const> GeometrySources() const noexcept { return m_geometry_part; }
 
     std::vector<UniformVar> ActiveUniforms();
     int32 UniformLocation(const std::string& name);
@@ -84,6 +87,7 @@ struct Program : Object<ProgramId> {
 
     std::vector<VertexShader*> m_vertex_part;
     std::vector<FragmentShader*> m_fragment_part;
+    std::vector<GeometryShader*> m_geometry_part;
 
     static GLint Parameter(Context*, ProgramId, GLenum param);
 };

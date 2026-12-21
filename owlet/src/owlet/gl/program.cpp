@@ -32,6 +32,13 @@ Program& Program::Attach(FragmentShader& shader) {
 
     return *this;
 }
+Program& Program::Attach(GeometryShader& shader) {
+    Attach(static_cast<Shader&>(shader));
+
+    m_geometry_part.push_back(&shader);
+
+    return *this;
+}
 
 void Program::Link() {
     auto* gl = GL();

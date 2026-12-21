@@ -11,6 +11,7 @@
 #include <owlet/gl/core.h>
 #include <owlet/gl/state.h>
 #include <owlet/gl/targets/core.h>
+#include <owlet/gl/texture.h>
 #include <owlet/gl/utils/typed_buffer.h>
 #include <owlet/os/core.h>
 #include <owlet/types.h>
@@ -89,7 +90,7 @@ void Run() {
 
     auto cubemap = gl::CubeMap(ctx);
     cubemap.Alloc(GL_RGB32F, 1024, 5)
-        .Wrap(gl::TextureWrap::ToEdge, gl::TextureWrap::ToEdge)
+        .Wrap(gl::TextureWrap::ToEdge, gl::TextureWrap::ToEdge, gl::TextureWrap::ToEdge)
         .Filter(gl::TextureMinFilter::Linear, gl::TextureMagFilter::Linear)
         .Bake();
 

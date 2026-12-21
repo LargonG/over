@@ -178,13 +178,18 @@ CubeMap& CubeMap::Write(int32 face, int32 level, std::tuple<int32, int32> offset
     return *this;
 }
 
-CubeMap& CubeMap::Wrap(TextureWrap wrap_s, TextureWrap wrap_t) {
+CubeMap& CubeMap::Wrap(TextureWrap wrap_s, TextureWrap wrap_t, TextureWrap wrap_r) {
     auto* gl = GL();
 
-    gl->TextureParameteri(RawId(), GL_TEXTURE_WRAP_S, static_cast<GLint>(wrap_s));
+    auto raw_id = RawId();
+
+    gl->TextureParameteri(raw_id, GL_TEXTURE_WRAP_S, static_cast<GLint>(wrap_s));
     debug::GLCheckError(gl);
 
-    gl->TextureParameteri(RawId(), GL_TEXTURE_WRAP_T, static_cast<GLint>(wrap_t));
+    gl->TextureParameteri(raw_id, GL_TEXTURE_WRAP_T, static_cast<GLint>(wrap_t));
+    debug::GLCheckError(gl);
+
+    gl->TextureParameteri(raw_id, GL_TEXTURE_WRAP_R, static_cast<GLint>(wrap_r));
     debug::GLCheckError(gl);
 
     return *this;

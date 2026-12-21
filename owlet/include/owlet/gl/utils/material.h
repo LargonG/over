@@ -39,6 +39,9 @@ struct Material {
     Material& UpdateUniform(const std::string& name, float x, float y, float z);
     Material& UpdateUniform(const std::string& name, float x, float y, float z, float w);
     Material& UpdateUniform(const std::string& name, int32 count, int32 size, const float* data);
+    Material& UpdateUniform(const std::string& name, glm::vec4 point);
+    Material& UpdateUniform(const std::string& name, glm::vec3 point);
+    Material& UpdateUniform(const std::string& name, glm::vec2 point);
 
     Material& UpdateUniform(const std::string& name, int32 a);
     Material& UpdateUniform(const std::string& name, int32 a, int32 b);
@@ -49,6 +52,7 @@ struct Material {
     Material& UpdateUniform(const std::string& name, glm::mat4 matrix);
 
     Material& UpdateSampler(const std::string& name, int32 id);
+    Material& UpdateSamplerCube(const std::string& name, int32 id);
 
     Material& UpdateShadowSampler(const std::string& name, int32 id);
 

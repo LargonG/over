@@ -72,4 +72,9 @@ struct VertexShader : Shader {
 struct FragmentShader : Shader {
     explicit FragmentShader(Context* gl, ShaderAllocator* alloc = nullptr);
 };
+
+struct GeometryShader : Shader {
+    explicit GeometryShader(Context* gl, ShaderAllocator* alloc = nullptr);
+};
+
 }    // namespace owlet::gl

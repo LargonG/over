@@ -2,17 +2,40 @@
 
 #include <owlet/3d/core.h>
 
+#include <glm/ext/matrix_transform.hpp>
 #include <glm/glm.hpp>
 
 #define GLM_ENABLE_EXPERIMENTAL
 #include <glm/gtx/transform.hpp>
 
 namespace owlet::d3 {
+Camera::Camera()
+    : m_st(nullptr), m_aspect_ratio(0), m_fov(0), m_position(0), m_target(0), m_global_up(0), m_clip(0, 0) {}
+
 Camera::Camera(float aspect_ratio, glm::vec3 position, glm::vec3 target, float fov, float near, float far,
                SpaceSettings& st)
-    : m_st(&st), m_aspect_ratio(aspect_ratio), m_fov(fov), m_position(position), m_target(target), m_clip(near, far) {}
+    : m_st(&st),
+      m_aspect_ratio(aspect_ratio),
+      m_fov(fov),
+      m_position(position),
+      m_target(target),
+      m_global_up(st.global_up),
+      m_clip(near, far) {}
+
+Camera::Camera(float aspect_ratio, glm::vec3 position, glm::vec3 target, glm::vec3 global_up, float fov, float near,
+               float far)
+    : m_st(nullptr),
+      m_aspect_ratio(aspect_ratio),
+      m_fov(fov),
+      m_position(position),
+      m_target(target),
+      m_global_up(global_up),
+      m_clip(near, far) {}
 
 glm::mat4 Camera::ViewMatrix() const noexcept {
+    if (not m_st) {
+        return glm::lookAt(m_position, m_target, m_global_up);
+    }
     return glm::lookAt(m_position, m_target, m_st->global_up);
 }
 

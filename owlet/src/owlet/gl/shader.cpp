@@ -1,3 +1,4 @@
+#include <owlet/gl/allocator.h>
 #include <owlet/gl/shader.h>
 
 #include <algorithm>
@@ -118,4 +119,6 @@ VertexShader::VertexShader(Context* gl, ShaderAllocator* alloc)
 FragmentShader::FragmentShader(Context* gl, ShaderAllocator* alloc)
     : Shader(GL_FRAGMENT_SHADER, gl, [](Context* gl) { return gl->DefaultFragmentShaderAllocator(); }, alloc) {}
 
+GeometryShader::GeometryShader(Context* gl, ShaderAllocator* alloc)
+    : Shader(GL_GEOMETRY_SHADER, gl, [](Context* gl) { return gl->DefaultGeometryShaderAllocator(); }, alloc) {}
 }    // namespace owlet::gl

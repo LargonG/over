@@ -6,6 +6,7 @@
 #include <owlet/gl/vertex_array.h>
 #include <shm/shadow_scene.h>
 
+#include <array>
 #include <filesystem>
 #include <glm/trigonometric.hpp>
 #include <tuple>
@@ -33,7 +34,42 @@ namespace shm {
 
 using namespace owlet;
 
-const glm::vec3 point_light_position = {0, 0, 0};
+using glm::vec3;
+struct PointLight_ {
+    vec3 position = {2, 2, 0};
+    float near_plane = 1.0f;
+    float far_plane = 10.0f;
+};
+
+const PointLight_ point_light;
+
+const std::array<d3::Camera, 6> point_light_views(PointLight_ pt) {
+    auto pos = pt.position;
+
+    std::array<vec3, 6> dirs = {
+        vec3(1, 0, 0),     //
+        vec3(-1, 0, 0),    //
+        vec3(0, 1, 0),     //
+        vec3(0, -1, 0),    //
+        vec3(0, 0, 1),     //
+        vec3(0, 0, -1)     //
+    };
+
+    std::array<vec3, 6> ups = {
+        vec3(0, -1, 0),    //
+        vec3(0, -1, 0),    //
+        vec3(0, 0, 1),     //
+        vec3(0, 0, -1),    //
+        vec3(0, -1, 0),    //
+        vec3(0, -1, 0)     //
+    };
+
+    std::array<d3::Camera, 6> res;
+    for (int32 i = 0; i < 6; i++) {
+        res[i] = d3::Camera(1.0f, pos, pos + dirs[i], ups[i], glm::radians(90.0f), pt.near_plane, pt.far_plane);
+    }
+    return res;
+}
 
 ShadowScene::ShadowScene(owlet::gl::Context* gl)
     : owlet::engine::Scene(gl),
@@ -74,23 +110,11 @@ ShadowScene::ShadowScene(owlet::gl::Context* gl)
           // - create 6 different positions that are actually one
           // - 6 different projection matrices instead of 1
           // - parameters' copying
-          .views =
-              {
-                  d3::Camera(1.0f, point_light_position, glm::vec3(1, 0, 0), glm::radians(90.0f), 1.0f, 10.0f,
-                             m_settings),
-                  d3::Camera(1.0f, point_light_position, glm::vec3(-1, 0, 0), glm::radians(90.0f), 1.0f, 10.0f,
-                             m_settings),
-                  d3::Camera(1.0f, point_light_position, glm::vec3(0, 1, 0), glm::radians(90.0f), 1.0f, 10.0f,
-                             m_settings),
-                  d3::Camera(1.0f, point_light_position, glm::vec3(0, -1, 0), glm::radians(90.0f), 1.0f, 10.0f,
-                             m_settings),
-                  d3::Camera(1.0f, point_light_position, glm::vec3(0, 0, 1), glm::radians(90.0f), 1.0f, 10.0f,
-                             m_settings),
-                  d3::Camera(1.0f, point_light_position, glm::vec3(0, 0, -1), glm::radians(90.0f), 1.0f, 10.0f,
-                             m_settings),
-              },
+          .views = point_light_views(point_light),
           .depth_frame = gpu::FrameBuffer(gl),
           .depth_map = gpu::CubeMap(gl),
+
+          .shader = Shader(gl),
       }),
       m_player({
           .camera = owlet::objects::Camera(m_settings,
@@ -232,10 +256,10 @@ void ShadowScene::Load() {
             .Track("u_mvp.model")
             .Track("u_mvp.view")
             .Track("u_mvp.projection")
-            .Track("u_depth_map_material", false)
-            .Track("u_light_space", false)
-            .Track("u_light_position", false)
-            .Track("u_camera_position", false);
+            .Track("u_camera.position", false)
+            .Track("u_light.space", false)
+            .Track("u_directional_light.depth_map", false)
+            .Track("u_directional_light.direction", false);
     }
 
     // sun light
@@ -295,8 +319,8 @@ void ShadowScene::Load() {
         auto& light = m_point_light;
 
         light.depth_map.Alloc(GL_DEPTH_COMPONENT32F, 1000)
-            .Wrap(gpu::TextureWrap::ToBorder, gpu::TextureWrap::ToBorder)
-            .Filter(gpu::TextureMinFilter::Linear, gpu::TextureMagFilter::Linear)
+            .Wrap(gpu::TextureWrap::ToBorder, gpu::TextureWrap::ToBorder, gpu::TextureWrap::ToBorder)
+            .Filter(gpu::TextureMinFilter::Near2, gpu::TextureMagFilter::Near)
             .Border(0.0f, 0.0f, 0.0f, 1.0f);
 
         light.depth_frame.Attach(GL_DEPTH_ATTACHMENT, 0, light.depth_map);
@@ -304,6 +328,38 @@ void ShadowScene::Load() {
         light.depth_frame.ReadBuffer(GL_NONE);
 
         debug::Require(light.depth_frame.IsValid(GL_FRAMEBUFFER), "Point light with cubemap bounded");
+
+        using owlet::utils::ReadFile;
+        light.shader.vertex.Sources({ReadFile(std::filesystem::current_path() / "glsl" / "point_light.vert")});
+        light.shader.geometry.Sources({ReadFile(std::filesystem::current_path() / "glsl" / "point_light.geom")});
+        light.shader.fragment.Sources({ReadFile(std::filesystem::current_path() / "glsl" / "point_light.frag")});
+
+        light.shader.vertex.Compile();
+        light.shader.geometry.Compile();
+        light.shader.fragment.Compile();
+
+        debug::Require(light.shader.vertex.IsCompiled(),
+                       fmt::format("Point light shader: {}", light.shader.vertex.InfoLog()));
+        debug::Require(light.shader.geometry.IsCompiled(),
+                       fmt::format("Point light shader: {}", light.shader.geometry.InfoLog()));
+        debug::Require(light.shader.fragment.IsCompiled(),
+                       fmt::format("Point light shader: {}", light.shader.fragment.InfoLog()));
+
+        light.shader
+            .program    //
+            .Attach(light.shader.vertex)
+            .Attach(light.shader.fragment)
+            .Attach(light.shader.geometry)
+            .Link();
+
+        debug::Require(light.shader.program.IsLinked(),
+                       fmt::format("Point light shader: {}", light.shader.program.InfoLog()));
+
+        light.shader
+            .material    //
+            .Refresh()
+            .Track("u_light_position")
+            .Track("u_far_plane");
     }
 }
 
@@ -328,6 +384,39 @@ void ShadowScene::Update(float dt) {
         m_plane.self.Unbind();
     };
 
+    // point light depth map
+    {
+        auto& light = m_point_light;
+
+        light.shader.program.Use();
+        auto size = static_cast<GLsizei>(m_point_light.depth_map.Size());
+        light.shader.program.GL()->Viewport(0, 0, size, size);
+
+        light.depth_frame.Bind(nullptr, GL_FRAMEBUFFER);
+        light.shader.program.GL()->Clear(GL_DEPTH_BUFFER_BIT);
+
+        for (int32 i = 0; i < light.views.size(); i++) {
+            // UniformLocation in material cannot locate arrays yet
+            auto location = light.shader.program.UniformLocation(fmt::format("u_shadow_matrices[{}]", i));
+            light.shader.program.UpdateUniform(location, false, light.views[i].ViewProjectionMatrix());
+        }
+        light.shader
+            .material    //
+            .UpdateUniform("u_light_position", point_light.position)
+            .UpdateUniform("u_far_plane", point_light.far_plane)
+            .UpdateUniform("u_mvp.view", light.views[0].ViewMatrix())
+            .UpdateUniform("u_mvp.projection", light.views[0].ProjectionMatrix());
+
+        m_state.Begin(nullptr);
+        m_state.GL()->CullFace(GL_FRONT);
+        draw(light.shader.material);
+        m_state.GL()->CullFace(GL_BACK);
+        m_state.End();
+
+        light.depth_frame.Unbind();
+    }
+
+    // directional light depth map
     {
         m_sun.shader.program.Use();
         auto [width, height] = m_sun.depth_texture.Size();
@@ -348,6 +437,7 @@ void ShadowScene::Update(float dt) {
         m_sun.depth_frame.Unbind();
     }
 
+    // main draw call
     {
         m_player.shader.program.Use();
         auto [window_width, window_height] = App::Instance()->MainWindow().Size();
@@ -357,14 +447,21 @@ void ShadowScene::Update(float dt) {
 
         m_player.shader.material.UpdateUniform("u_mvp.view", m_player.camera.GetCamera().ViewMatrix());
         m_player.shader.material.UpdateUniform("u_mvp.projection", m_player.camera.GetCamera().ProjectionMatrix());
-        m_player.shader.material.UpdateSampler("u_depth_map_material", 0);
-        m_player.shader.material.UpdateUniform("u_light_space", m_sun.camera.ViewProjectionMatrix());
-        auto light_pos = m_sun.camera.position;
-        m_player.shader.material.UpdateUniform("u_light_position", light_pos.x, light_pos.y, light_pos.z);
-        auto pos = m_player.camera.GetTransform().position;
-        m_player.shader.material.UpdateUniform("u_camera_position", pos.x, pos.y, pos.z);
+
+        m_player.shader.material.UpdateSampler("u_directional_light.depth_map", 0);
+        m_player.shader.material.UpdateUniform("u_light.space", m_sun.camera.ViewProjectionMatrix());
+
+        m_player.shader.material.UpdateUniform("u_directional_light.direction",
+                                               m_sun.camera.position - m_sun.camera.target);
+
+        m_player.shader.material.UpdateUniform("u_camera.position", m_player.camera.GetTransform().position);
+
+        m_player.shader.material.UpdateSamplerCube("u_point_light.depth_map", 1);
+        m_player.shader.material.UpdateUniform("u_point_light.position", point_light.position);
+        m_player.shader.material.UpdateUniform("u_point_light.far_plane", 10.0f);
 
         m_sun.depth_texture.AttachUniform(0);
+        m_point_light.depth_map.AttachUniform(1);
 
         m_state.Begin(nullptr);
         draw(m_player.shader.material);

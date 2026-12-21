@@ -100,6 +100,18 @@ Material& Material::UpdateUniform(const std::string& name, int32 count, int32 si
     debug::Unreachable(fmt::format("Unexpected size: {}", size));
 }
 
+Material& Material::UpdateUniform(const std::string& name, glm::vec4 point) {
+    return UpdateUniform(name, point.x, point.y, point.z, point.w);
+}
+
+Material& Material::UpdateUniform(const std::string& name, glm::vec3 point) {
+    return UpdateUniform(name, point.x, point.y, point.z);
+}
+
+Material& Material::UpdateUniform(const std::string& name, glm::vec2 point) {
+    return UpdateUniform(name, point.x, point.y);
+}
+
 Material& Material::UpdateUniform(const std::string& name, int32 a) {
     return UpdateUniformT(name, GL_INT, a);
 }
@@ -133,9 +145,15 @@ Material& Material::UpdateUniform(const std::string& name, int32 count, int32 si
 Material& Material::UpdateUniform(const std::string& name, glm::mat4 matrix) {
     return UpdateUniformT(name, GL_FLOAT_MAT4, false, matrix);
 }
+
 Material& Material::UpdateSampler(const std::string& name, int32 id) {
     return UpdateUniformT(name, GL_SAMPLER_2D, id);
 }
+
+Material& Material::UpdateSamplerCube(const std::string& name, int32 id) {
+    return UpdateUniformT(name, GL_SAMPLER_CUBE, id);
+}
+
 Material& Material::UpdateShadowSampler(const std::string& name, int32 id) {
     return UpdateUniformT(name, GL_SAMPLER_2D_SHADOW, id);
 }
