@@ -196,13 +196,13 @@ void ShadowScene::Load() {
             {0, 1}     //
         };
 
-        m_plane.vbuffer.Alloc(
-            shp.VerticesInBytes() + uv.size() * sizeof(glm::vec2) + normals.size() * sizeof(glm::vec3), nullptr,
-            gpu::Buffer::Usage::StaticDraw);
-        m_plane.vbuffer.Write(0, shp.VerticesInBytes(), shp.vertices.data());
-        m_plane.vbuffer.Write(shp.VerticesInBytes(), uv.size() * sizeof(glm::vec2), uv.data());
-        m_plane.vbuffer.Write(shp.VerticesInBytes() + uv.size() * sizeof(glm::vec2), normals.size() * sizeof(glm::vec3),
-                              normals.data());
+        m_plane.vbuffer
+            .Alloc(shp.VerticesInBytes() + uv.size() * sizeof(glm::vec2) + normals.size() * sizeof(glm::vec3), nullptr,
+                   gpu::Buffer::Usage::StaticDraw)
+            .Write(0, shp.VerticesInBytes(), shp.vertices.data())
+            .Write(shp.VerticesInBytes(), uv.size() * sizeof(glm::vec2), uv.data())
+            .Write(shp.VerticesInBytes() + uv.size() * sizeof(glm::vec2), normals.size() * sizeof(glm::vec3),
+                   normals.data());
         m_plane.ibuffer.Alloc(shp.ElementsInBytes(), shp.elements.data(), gpu::Buffer::Usage::StaticDraw);
 
         m_plane
@@ -269,7 +269,7 @@ void ShadowScene::Load() {
         m_sun
             .depth_texture    // light shadow texture buffer
             .Alloc(GL_DEPTH_COMPONENT32F, depth_map_size)
-            .Filter(gpu::TextureMinFilter::Linear, gpu::TextureMagFilter::Linear)
+            .Filter(gpu::TextureMinFilter::Near, gpu::TextureMagFilter::Near)
             .Wrap(gpu::TextureWrap::ToBorder, gpu::TextureWrap::ToBorder)
             .Border(1.0f, 1.0f, 1.0f, 1.0f)    //
             ;

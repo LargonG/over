@@ -26,7 +26,7 @@ in vertex_output {
 
 out vec4 o_color;
 
-float calculate_directional_light_shadow(vec4 position) {
+float calculate_directional_light_shadow(vec4 position, vec3 abs_position) {
     vec3 projection_position = position.xyz / position.w;
     projection_position = (projection_position + 1.0) / 2.0;
     
@@ -36,12 +36,14 @@ float calculate_directional_light_shadow(vec4 position) {
     vec2 texel_size = 1.0 / textureSize(u_directional_light.depth_map, 0);
     int k = 10;
     float delta = 2.0 * PI / k;
+    float view_distance = length(u_camera.position - abs_position);
+    float offset_radius = (1.0 + view_distance / u_point_light.far_plane) / 0.75;
     for (int i = 0; i < k; i++) {
         float angle = delta * i;
-        vec2 offset = normalize(vec2(
+        vec2 offset = vec2(
             cos(angle),
             sin(angle)
-        )) * texel_size;
+        ) * texel_size * offset_radius;
         float depth = texture(u_directional_light.depth_map, projection_position.xy + offset).r;
         shadow += actual_depth < 1.0 && actual_depth > depth ? 1.0 : 0.0;
     }
@@ -67,7 +69,7 @@ vec4 calculate_directional_light_value() {
     float specular = pow(max(dot(normal, halfway_direction), 0.0), 64.0);
     vec3 specular_light = specular * light_color;
 
-    float shadow = calculate_directional_light_shadow(vs_out.light_space_position);
+    float shadow = calculate_directional_light_shadow(vs_out.light_space_position, vs_out.position);
     vec3 result_light = ambient_light + (1.0 - shadow) * (diffuse_light + specular_light);
     
     vec3 result_color = result_light * color;
@@ -80,20 +82,27 @@ float calculate_point_light_shadow(vec3 position) {
     vec3 relative_position = position - u_point_light.position;
     float current_depth = length(relative_position);
 
-    float shadow  = 0.0;
-    float bias    = 0.05; 
-    float samples = 4.0;
-    float offset  = 0.1;
-    for(float x = -offset; x < offset; x += offset / (samples * 0.5)) {
-        for(float y = -offset; y < offset; y += offset / (samples * 0.5)) {
-            for(float z = -offset; z < offset; z += offset / (samples * 0.5)) {
-            float depth = texture(u_point_light.depth_map, relative_position + vec3(x, y, z)).r * u_point_light.far_plane; 
+    const int samples = 20;
+    vec3 offsets[samples] = vec3[](
+        vec3( 1,  1,  1), vec3( 1, -1,  1), vec3(-1, -1,  1), vec3(-1,  1,  1), 
+        vec3( 1,  1, -1), vec3( 1, -1, -1), vec3(-1, -1, -1), vec3(-1,  1, -1),
+        vec3( 1,  1,  0), vec3( 1, -1,  0), vec3(-1, -1,  0), vec3(-1,  1,  0),
+        vec3( 1,  0,  1), vec3(-1,  0,  1), vec3( 1,  0, -1), vec3(-1,  0, -1),
+        vec3( 0,  1,  1), vec3( 0, -1,  1), vec3( 0, -1, -1), vec3( 0,  1, -1)
+    );
 
-            shadow += current_depth - bias > depth ? 1.0 : 0.0;
-            }
-        }
+
+    float view_distance = length(u_camera.position - position);
+    float bias    = 0.05;
+    float offset_radius = (1.0 + view_distance / u_point_light.far_plane) / 100.0;
+    float shadow  = 0.0;
+    for (int i = 0; i < samples; i++) {
+        float depth = texture(u_point_light.depth_map, relative_position + offsets[i] * offset_radius).r * u_point_light.far_plane; 
+
+        shadow += current_depth - bias > depth ? 1.0 : 0.0;
     }
-    shadow /= (samples * samples * samples);
+
+    shadow /= float(samples);
 
     return shadow;
 }
