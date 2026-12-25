@@ -268,7 +268,7 @@ void ShadowScene::Load() {
             .Track("u_mvp.view")
             .Track("u_mvp.projection")
             .Track("u_camera.position", false)
-            .Track("u_light.space", false)
+            .Track("u_directional_light.space", false)
             .Track("u_directional_light.depth_map", false)
             .Track("u_directional_light.direction", false);
     }
@@ -460,7 +460,7 @@ void ShadowScene::Update(float dt) {
         m_player.shader.material.UpdateUniform("u_mvp.projection", m_player.camera.GetCamera().ProjectionMatrix());
 
         m_player.shader.material.UpdateSampler("u_directional_light.depth_map", 0);
-        m_player.shader.material.UpdateUniform("u_light.space", m_sun.camera.ViewProjectionMatrix());
+        m_player.shader.material.UpdateUniform("u_directional_light.space", m_sun.camera.ViewProjectionMatrix());
 
         m_player.shader.material.UpdateUniform("u_directional_light.direction",
                                                m_sun.camera.position - m_sun.camera.target);

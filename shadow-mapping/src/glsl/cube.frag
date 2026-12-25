@@ -9,6 +9,7 @@ uniform struct Material {
 uniform struct DirectionalLight {
     sampler2D depth_map;
     vec3 direction;
+    mat4 space;
 } u_directional_light;
 
 uniform struct PointLight {
@@ -25,8 +26,13 @@ in vertex_output {
     vec3 position;
     vec3 normal;
     vec2 uv;
-    vec4 light_space_position;
-    mat3 tbn;
+
+    vec4 sun_light_space_position;
+    
+    vec3 t_position;
+    vec3 t_sun_light_direction;
+    vec3 t_point_light_position;
+    vec3 t_camera_position;
     flat int use;
 } vs_out;
 
@@ -35,8 +41,28 @@ out vec4 o_color;
 vec3 get_normal() {
     vec3 first = int(vs_out.use == 0) * vs_out.normal;
     vec3 normal = texture(u_material.normal_map, vs_out.uv).rgb * 2.0 - 1.0;
-    vec3 second = int(vs_out.use != 0) * vs_out.tbn * normal;
+    vec3 second = int(vs_out.use != 0) * normal;
     return normalize(first + second);
+}
+
+vec3 get_position() {
+    return int(vs_out.use == 0) * vs_out.position +
+           int(vs_out.use != 0) * vs_out.t_position;
+}
+
+vec3 get_sun_light_direction() {
+    return int(vs_out.use == 0) * u_directional_light.direction +
+           int(vs_out.use != 0) * vs_out.t_sun_light_direction;
+}
+
+vec3 get_point_light_position() {
+    return int(vs_out.use == 0) * u_point_light.position +
+           int(vs_out.use != 0) * vs_out.t_point_light_position;
+}
+
+vec3 get_camera_position() {
+    return int(vs_out.use == 0) * u_camera.position +
+           int(vs_out.use != 0) * vs_out.t_camera_position;
 }
 
 float calculate_directional_light_shadow(vec4 position, vec3 abs_position) {
@@ -73,16 +99,16 @@ vec4 calculate_directional_light_value() {
 
     vec3 ambient_light = 0.15 * light_color;
 
-    vec3 light_direction = normalize(u_directional_light.direction);
+    vec3 light_direction = normalize(get_sun_light_direction());
     float diffuse = max(dot(light_direction, normal), 0.0);
     vec3 diffuse_light = diffuse * light_color;
 
-    vec3 camera_direction = normalize(u_camera.position - vs_out.position);
+    vec3 camera_direction = normalize(get_camera_position() - get_position());
     vec3 halfway_direction = normalize(light_direction + camera_direction);
     float specular = pow(max(dot(normal, halfway_direction), 0.0), 64.0);
     vec3 specular_light = specular * light_color;
 
-    float shadow = calculate_directional_light_shadow(vs_out.light_space_position, vs_out.position);
+    float shadow = calculate_directional_light_shadow(vs_out.sun_light_space_position, vs_out.position);
     vec3 result_light = ambient_light + (1.0 - shadow) * (diffuse_light + specular_light);
     
     vec3 result_color = result_light * color;
@@ -127,11 +153,11 @@ vec4 calculate_point_light_value() {
 
     vec3 ambient_light = 0.15 * light_color;
 
-    vec3 light_direction = normalize(u_point_light.position - vs_out.position);
+    vec3 light_direction = normalize(get_point_light_position() - get_position());
     float diffuse = max(dot(light_direction, normal), 0.0);
     vec3 diffuse_light = diffuse * light_color;
 
-    vec3 camera_direction = normalize(u_camera.position - vs_out.position);
+    vec3 camera_direction = normalize(get_camera_position() - get_position());
     vec3 halfway_direction = normalize(light_direction + camera_direction);
     float specular = pow(max(dot(normal, halfway_direction), 0.0), 64.0);
     vec3 specular_light = specular * light_color;
