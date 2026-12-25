@@ -84,8 +84,10 @@ struct ExampleSceneImplementation {
         m_mat.Track("world.view_projection");
         m_mat.Track("obj.model");
 
-        m_shape_vbo.Alloc(m_shape.VerticesInBytes(), m_shape.vertices.data(), gl::Buffer::Usage::StaticDraw);
-        m_shape_ibo.Alloc(m_shape.ElementsInBytes(), m_shape.elements.data(), gl::Buffer::Usage::StaticDraw);
+        using d3::bufsize;
+
+        m_shape_vbo.Alloc(bufsize(m_shape.vertices), m_shape.vertices.data(), gl::Buffer::Usage::StaticDraw);
+        m_shape_ibo.Alloc(bufsize(m_shape.elements), m_shape.elements.data(), gl::Buffer::Usage::StaticDraw);
 
         m_shape_vao.Attach(0, m_shape_vbo, 0, sizeof(glm::vec3));
         m_shape_vao.AttachIndex(m_shape_ibo.As<gl::IndexBuffer>());

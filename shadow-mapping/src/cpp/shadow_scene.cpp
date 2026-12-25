@@ -18,7 +18,6 @@
 #include <owlet/gl/allocator.h>
 #include <owlet/gl/buffer.h>
 #include <owlet/gl/context.h>
-#include <owlet/gl/targets/index_buffer.h>
 #include <owlet/gl/texture.h>
 #include <owlet/gl/utils/material.h>
 #include <owlet/utils/files.h>
@@ -81,14 +80,16 @@ ShadowScene::ShadowScene(owlet::gl::Context* gl)
       m_cube({
           .self = gpu::VertexArray(gl),
           .vbuffer = gpu::Buffer(gl),
-          .ibuffer = gpu::Buffer(gl),
           .transform = d3::Transform(),
+          .normal_map = gpu::Texture2D(gl),
+          .cnt = 0,
       }),
       m_plane({
           .self = gpu::VertexArray(gl),
           .vbuffer = gpu::Buffer(gl),
-          .ibuffer = gpu::Buffer(gl),
           .transform = d3::Transform(),
+          .normal_map = gpu::Texture2D(gl),
+          .cnt = 0,
       }),
       m_state(gl),
       m_sun({
@@ -134,99 +135,109 @@ ShadowScene::ShadowScene(owlet::gl::Context* gl)
 void ShadowScene::Load() {
     // cube
     {
-        auto shp = d3::Cube();
+        auto vertices = d3::Flatten(d3::Cube());
+        auto normals = d3::GenerateNormals(vertices);
 
-        std::vector<glm::vec2> uv = {
-            {0, 0},    // 0
-            {1, 0},    // 1
-            {1, 1},    // 2
-            {0, 1},    // 3
-            {1, 0},    // 4
-            {0, 0},    // 5
-            {0, 1},    // 6
-            {1, 1},    // 7
-        };
-
-        auto normals = d3::GenerateNormals(shp);
+        using d3::bufsize;
 
         m_cube
-            .vbuffer                                            //
-            .Alloc(shp.VerticesInBytes()                        //
-                       + uv.size() * sizeof(glm::vec2)          // uv
-                       + normals.size() * sizeof(glm::vec3),    // normals
+            .vbuffer                                        //
+            .Alloc(bufsize(vertices) + bufsize(normals),    //
                    nullptr, gl::Buffer::Usage::StaticDraw)
-            .Write(0, shp.VerticesInBytes(), shp.vertices.data())
-            .Write(shp.VerticesInBytes(), uv.size() * sizeof(glm::vec2), uv.data())
-            .Write(shp.VerticesInBytes() + uv.size() * sizeof(glm::vec2), normals.size() * sizeof(glm::vec3),
-                   normals.data());
-
-        m_cube
-            .ibuffer    //
-            .Alloc(shp.ElementsInBytes(), shp.elements.data(), gl::Buffer::Usage::StaticDraw);
+            .Write(0, bufsize(vertices), vertices.data())
+            .Write(bufsize(vertices), bufsize(normals), normals.data());
 
         m_cube
             .self    //
             .Attach(0, m_cube.vbuffer, 0, sizeof(glm::vec3))
-            .Attach(1, m_cube.vbuffer, shp.VerticesInBytes(), sizeof(glm::vec2))
-            .Attach(2, m_cube.vbuffer, shp.VerticesInBytes() + uv.size() * sizeof(glm::vec2), sizeof(glm::vec3))
-            .AttachIndex(m_cube.ibuffer.As<gpu::IndexBuffer>());
+            .Attach(2, m_cube.vbuffer, bufsize(vertices), sizeof(glm::vec3));
 
         m_cube.self
             .Format(0, GL_FLOAT, 3, 0)    //
-            .Format(1, GL_FLOAT, 2, 0)
             .Format(2, GL_FLOAT, 3, 0)
             .BindFormat(0, 0)
-            .BindFormat(1, 1)
             .BindFormat(2, 2)
             .Enable(0)
-            .Enable(1)
             .Enable(2);
+
+        m_cube.cnt = vertices.size();
     }
 
     // plane
     {
-        auto shp = d3::Plane();
-
-        auto normals = d3::GenerateNormals(shp);
-
+        auto vertices = d3::Flatten(d3::Plane());
+        auto normals = d3::GenerateNormals(vertices);
         std::vector<glm::vec2> uv = {
             {0, 0},    //
             {1, 0},    //
             {1, 1},    //
-            {0, 1}     //
+            {1, 1},    //
+            {0, 1},    //
+            {0, 0}     //
         };
 
+        auto [tangents, _bitangents] = d3::GenerateTangents(vertices, uv);
+
+        using d3::bufsize;
+
         m_plane.vbuffer
-            .Alloc(shp.VerticesInBytes() + uv.size() * sizeof(glm::vec2) + normals.size() * sizeof(glm::vec3), nullptr,
-                   gpu::Buffer::Usage::StaticDraw)
-            .Write(0, shp.VerticesInBytes(), shp.vertices.data())
-            .Write(shp.VerticesInBytes(), uv.size() * sizeof(glm::vec2), uv.data())
-            .Write(shp.VerticesInBytes() + uv.size() * sizeof(glm::vec2), normals.size() * sizeof(glm::vec3),
-                   normals.data());
-        m_plane.ibuffer.Alloc(shp.ElementsInBytes(), shp.elements.data(), gpu::Buffer::Usage::StaticDraw);
+            .Alloc(bufsize(vertices)         //
+                       + bufsize(uv)         //
+                       + bufsize(normals)    //
+                       + bufsize(tangents),
+                   nullptr, gpu::Buffer::Usage::StaticDraw)
+            .Write(0, bufsize(vertices), vertices.data())
+            .Write(bufsize(vertices), bufsize(uv), uv.data())
+            .Write(bufsize(vertices) + bufsize(uv), bufsize(normals), normals.data())
+            .Write(bufsize(vertices) + bufsize(uv) + bufsize(normals), bufsize(tangents), tangents.data());
 
         m_plane
             .self    //
             .Attach(0, m_plane.vbuffer, 0, sizeof(glm::vec3))
-            .Attach(1, m_plane.vbuffer, shp.VerticesInBytes(), sizeof(glm::vec2))
+            .Attach(1, m_plane.vbuffer, bufsize(vertices), sizeof(glm::vec2))
             .Attach(2, m_plane.vbuffer,    //
-                    shp.VerticesInBytes() + uv.size() * sizeof(glm::vec2), sizeof(glm::vec3))
-            .AttachIndex(m_plane.ibuffer.As<gpu::IndexBuffer>());
+                    bufsize(vertices) + bufsize(uv), sizeof(glm::vec3))
+            .Attach(3, m_plane.vbuffer, bufsize(vertices) + bufsize(uv) + bufsize(normals), sizeof(glm::vec3));
 
         m_plane
             .self    //
             .Format(0, GL_FLOAT, 3, 0)
             .Format(1, GL_FLOAT, 2, 0)
             .Format(2, GL_FLOAT, 3, 0)
+            .Format(3, GL_FLOAT, 3, 0)
             .BindFormat(0, 0)
             .BindFormat(1, 1)
             .BindFormat(2, 2)
+            .BindFormat(3, 3)
             .Enable(0)
             .Enable(1)
-            .Enable(2);
+            .Enable(2)
+            .Enable(3);
 
         m_plane.transform.position -= glm::vec3(0, 2, 0);
         m_plane.transform.scale *= 5.0;
+
+        m_plane.cnt = vertices.size();
+
+        {
+            using owlet::utils::ReadImage;
+            using std::filesystem::current_path;
+            auto img = ReadImage(current_path() / "resources" / "normal_map.jpg");
+
+            m_plane
+                .normal_map    //
+                .Alloc(GL_RGB32F, {img.width, img.height}, 5)
+                .Filter(gpu::TextureMinFilter::Linear2, gpu::TextureMagFilter::Linear)
+                .Wrap(gpu::TextureWrap::ToBorder, gpu::TextureWrap::ToBorder)
+                .Write(0,                          //
+                       {0, 0},                     //
+                       {img.width, img.height},    //
+                       GL_RGB,                     //
+                       GL_UNSIGNED_BYTE,           //
+                       img.data.data()             //
+                       )
+                .Bake();
+        }
     }
 
     // player shaders
@@ -329,21 +340,23 @@ void ShadowScene::Load() {
 
         debug::Require(light.depth_frame.IsValid(GL_FRAMEBUFFER), "Point light with cubemap bounded");
 
-        using owlet::utils::ReadFile;
-        light.shader.vertex.Sources({ReadFile(std::filesystem::current_path() / "glsl" / "point_light.vert")});
-        light.shader.geometry.Sources({ReadFile(std::filesystem::current_path() / "glsl" / "point_light.geom")});
-        light.shader.fragment.Sources({ReadFile(std::filesystem::current_path() / "glsl" / "point_light.frag")});
+        {
+            using owlet::utils::ReadFile;
+            light.shader.vertex.Sources({ReadFile(std::filesystem::current_path() / "glsl" / "point_light.vert")});
+            light.shader.geometry.Sources({ReadFile(std::filesystem::current_path() / "glsl" / "point_light.geom")});
+            light.shader.fragment.Sources({ReadFile(std::filesystem::current_path() / "glsl" / "point_light.frag")});
 
-        light.shader.vertex.Compile();
-        light.shader.geometry.Compile();
-        light.shader.fragment.Compile();
+            light.shader.vertex.Compile();
+            light.shader.geometry.Compile();
+            light.shader.fragment.Compile();
 
-        debug::Require(light.shader.vertex.IsCompiled(),
-                       fmt::format("Point light shader: {}", light.shader.vertex.InfoLog()));
-        debug::Require(light.shader.geometry.IsCompiled(),
-                       fmt::format("Point light shader: {}", light.shader.geometry.InfoLog()));
-        debug::Require(light.shader.fragment.IsCompiled(),
-                       fmt::format("Point light shader: {}", light.shader.fragment.InfoLog()));
+            debug::Require(light.shader.vertex.IsCompiled(),
+                           fmt::format("Point light shader: {}", light.shader.vertex.InfoLog()));
+            debug::Require(light.shader.geometry.IsCompiled(),
+                           fmt::format("Point light shader: {}", light.shader.geometry.InfoLog()));
+            debug::Require(light.shader.fragment.IsCompiled(),
+                           fmt::format("Point light shader: {}", light.shader.fragment.InfoLog()));
+        }
 
         light.shader
             .program    //
@@ -372,15 +385,13 @@ void ShadowScene::Update(float dt) {
         mat.UpdateUniform("u_mvp.model", m_cube.transform.Matrix(m_settings));
 
         m_cube.self.Bind();
-        m_cube.self.GL()->DrawElements(GL_TRIANGLES, static_cast<GLsizei>(m_cube.ibuffer.Size<int32>()),
-                                       GL_UNSIGNED_INT, nullptr);
+        m_cube.self.GL()->DrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(m_cube.cnt));
         m_cube.self.Unbind();
 
         mat.UpdateUniform("u_mvp.model", m_plane.transform.Matrix(m_settings));
 
         m_plane.self.Bind();
-        m_plane.self.GL()->DrawElements(GL_TRIANGLES, static_cast<GLsizei>(m_plane.ibuffer.Size<int32>()),
-                                        GL_UNSIGNED_INT, nullptr);
+        m_plane.self.GL()->DrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(m_plane.cnt));
         m_plane.self.Unbind();
     };
 
@@ -459,9 +470,11 @@ void ShadowScene::Update(float dt) {
         m_player.shader.material.UpdateSamplerCube("u_point_light.depth_map", 1);
         m_player.shader.material.UpdateUniform("u_point_light.position", point_light.position);
         m_player.shader.material.UpdateUniform("u_point_light.far_plane", 10.0f);
+        m_player.shader.material.UpdateSampler("u_material.normal_map", 2);
 
         m_sun.depth_texture.AttachUniform(0);
         m_point_light.depth_map.AttachUniform(1);
+        m_plane.normal_map.AttachUniform(2);
 
         m_state.Begin(nullptr);
         draw(m_player.shader.material);

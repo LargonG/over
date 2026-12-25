@@ -1,6 +1,7 @@
 #include <owlet/3d/shape.h>
 
 #include <span>
+#include <tuple>
 #include <vector>
 
 #include <owlet/debug/assert.h>
@@ -10,8 +11,8 @@
 #include <glm/geometric.hpp>
 
 namespace owlet::d3 {
-std::vector<int32> ConvertElements(std::span<glm::ivec3> elements) {
-    std::vector<int32> result;
+ivecs ConvertElements(ispan3 elements) {
+    ivecs result;
     result.reserve(elements.size() * 3);
 
     for (const auto& element : elements) {
@@ -25,13 +26,13 @@ std::vector<int32> ConvertElements(std::span<glm::ivec3> elements) {
 }
 
 Shape Quad() {
-    std::vector<glm::vec3> vbuf = {
+    vecs3 vbuf = {
         {-1, -1, 0},
         {1, -1, 0},
         {1, 1, 0},
         {-1, 1, 0},
     };
-    std::vector<glm::ivec3> ibuf = {
+    ivecs3 ibuf = {
         {0, 1, 2},
         {2, 3, 0},
     };
@@ -44,7 +45,7 @@ Shape Quad() {
 }
 
 Shape Cube() {
-    std::vector<glm::vec3> vbuf = {
+    vecs3 vbuf = {
         // front
         {-1, -1, 1},    // 0
         {1, -1, 1},     // 1
@@ -77,7 +78,7 @@ Shape Cube() {
         {-1, -1, 1}      // 23
     };
 
-    std::vector<glm::ivec3> ibuf = {
+    ivecs3 ibuf = {
         {0, 1, 2},       // forward 0
         {2, 3, 0},       // forward 1
         {4, 5, 6},       // right 0
@@ -100,14 +101,14 @@ Shape Cube() {
 }
 
 Shape Plane() {
-    std::vector<glm::vec3> vbuf = {
+    vecs3 vbuf = {
         {-1, 0, 1},    // 0 left forward
         {1, 0, 1},     // 1 right forward
         {1, 0, -1},    // 2 right backward
         {-1, 0, -1}    // 3 left backward
     };
 
-    std::vector<glm::ivec3> ibuf = {{0, 1, 2}, {2, 3, 0}};
+    ivecs3 ibuf = {{0, 1, 2}, {2, 3, 0}};
 
     return Shape{
         .vertices = std::move(vbuf),          //
@@ -115,31 +116,65 @@ Shape Plane() {
         .strip = false                        //
     };
 }
-std::vector<glm::vec3> GenerateNormals(const Shape& shape) {
-    debug::Require(not shape.strip, "Implementation for strip=true is undefined (not implemented & tested)");
-    debug::Assert(shape.elements.size() % 3 == 0);
+std::vector<glm::vec3> GenerateNormals(const std::span<glm::vec3> vertices) {
+    vecs3 result(vertices.size());
 
-    std::vector<glm::vec3> result(shape.vertices.size());
+    for (usize i = 0; i * 3 < vertices.size(); i++) {
+        auto first = i * 3;
+        auto second = i * 3 + 1;
+        auto third = i * 3 + 2;
 
-    for (usize i = 0; i * 3 < shape.elements.size(); i++) {
-        auto first = shape.elements[i * 3];
-        auto second = shape.elements[i * 3 + 1];
-        auto third = shape.elements[i * 3 + 2];
+        auto first_vec = vertices[second] - vertices[first];
+        auto second_vec = vertices[third] - vertices[second];
+        auto third_vec = vertices[first] - vertices[third];
 
-        auto first_vec = shape.vertices[second] - shape.vertices[first];
-        auto second_vec = shape.vertices[third] - shape.vertices[second];
-        auto third_vec = shape.vertices[first] - shape.vertices[third];
-
-        result[first] += glm::cross(third_vec, first_vec);
-        result[second] += glm::cross(first_vec, second_vec);
-        result[third] += glm::cross(second_vec, third_vec);
-    }
-
-    for (auto& x : result) {
-        x = glm::normalize(x);
+        result[first] = glm::normalize(glm::cross(third_vec, first_vec));
+        result[second] = glm::normalize(glm::cross(first_vec, second_vec));
+        result[third] = glm::normalize(glm::cross(second_vec, third_vec));
     }
 
     return result;
+}
+
+std::tuple<std::vector<glm::vec3>, std::vector<glm::vec3>> GenerateTangents(const std::span<glm::vec3> vertices,
+                                                                            const std::span<glm::vec2> uvs) {
+    vecs3 tangents(vertices.size());
+    vecs3 bitangents(vertices.size());
+
+    // note: draw elements is not supported for this kind of data (or it's meaningless)
+    for (usize i = 0; i * 3 < vertices.size(); i++) {
+        for (int32 j = 0; j < 3; j++) {
+            auto current = i * 3 + j;
+            auto next = i * 3 + (j + 1) % 3;
+            auto prev = i * 3 + (j + 2) % 3;
+
+            auto next_vec = vertices[next] - vertices[current];
+            auto prev_vec = vertices[prev] - vertices[current];
+
+            auto next_uv = uvs[next] - uvs[current];
+            auto prev_uv = uvs[prev] - uvs[current];
+
+            glm::mat2x3 dvecs = {next_vec, prev_vec};
+            glm::mat2 duvs = {next_uv, prev_uv};
+
+            glm::mat2x3 r = dvecs * glm::inverse(duvs);
+
+            tangents[current] = r[0];
+            bitangents[current] = r[1];
+        }
+    }
+
+    return std::make_tuple(tangents, bitangents);
+}
+
+std::vector<glm::vec3> Flatten(const Shape& shape) {
+    vecs3 vertices(shape.elements.size());
+
+    for (usize i = 0; i < shape.elements.size(); i++) {
+        vertices[i] = shape.vertices[shape.elements[i]];
+    }
+
+    return vertices;
 }
 
 }    // namespace owlet::d3

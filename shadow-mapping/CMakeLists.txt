@@ -34,6 +34,7 @@ set(p_sources
 list(TRANSFORM p_sources PREPEND "src/cpp/")
 
 file(CREATE_LINK "${CMAKE_CURRENT_SOURCE_DIR}/src/glsl" "${CMAKE_CURRENT_BINARY_DIR}/glsl" SYMBOLIC)
+file(CREATE_LINK "${CMAKE_CURRENT_SOURCE_DIR}/resources" "${CMAKE_CURRENT_BINARY_DIR}/resources" SYMBOLIC)
 
 target_sources(${p_prj}-exe
     PRIVATE ${p_sources}

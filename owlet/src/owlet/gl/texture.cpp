@@ -60,8 +60,13 @@ Texture2D& Texture2D::Alloc(GLenum internal_format, std::tuple<usize, usize> siz
 
     auto* gl = GL();
     auto [size_x, size_y] = size;
-    gl->TextureStorage2D(RawId(), static_cast<GLsizei>(levels), internal_format, static_cast<GLsizei>(size_x),
-                         static_cast<GLsizei>(size_y));
+    auto raw_id = RawId();
+    gl->TextureStorage2D(raw_id,                          //
+                         static_cast<GLsizei>(levels),    //
+                         internal_format,                 //
+                         static_cast<GLsizei>(size_x),    //
+                         static_cast<GLsizei>(size_y)     //
+    );
     debug::GLCheckError(gl);
 
     m_format = internal_format;
@@ -96,10 +101,13 @@ Texture2D& Texture2D::Filter(TextureMinFilter min, TextureMagFilter mag) {
     return *this;
 }
 
-Texture2D& Texture2D::Write(int32 level, std::tuple<int32, int32> offset, std::tuple<usize, usize> size, GLenum format,
-                            GLenum type, const void* data) {
-    auto* gl = GL();
-
+Texture2D& Texture2D::Write(int32 level,                        //
+                            std::tuple<int32, int32> offset,    //
+                            std::tuple<usize, usize> size,      //
+                            GLenum format,                      //
+                            GLenum type,                        //
+                            const void* data                    //
+) {
     auto [m_size_x, m_size_y] = m_size;
     auto [offset_x, offset_y] = offset;
     auto [size_x, size_y] = size;
@@ -108,8 +116,15 @@ Texture2D& Texture2D::Write(int32 level, std::tuple<int32, int32> offset, std::t
     debug::Assert(offset_x + size_x <= m_size_x && offset_y + size_y <= m_size_y);
     debug::Assert(0 <= level && level < m_levels);
 
-    gl->TextureSubImage2D(RawId(), static_cast<GLint>(level), static_cast<GLint>(offset_x),
-                          static_cast<GLint>(offset_y), static_cast<GLsizei>(size_x), static_cast<GLsizei>(size_y),
+    auto raw_id = RawId();
+
+    auto* gl = GL();
+    gl->TextureSubImage2D(raw_id,                          //
+                          static_cast<GLint>(level),       //
+                          static_cast<GLint>(offset_x),    //
+                          static_cast<GLint>(offset_y),    //
+                          static_cast<GLsizei>(size_x),    //
+                          static_cast<GLsizei>(size_y),    //
                           format, type, data);
     debug::GLCheckError(gl);
 

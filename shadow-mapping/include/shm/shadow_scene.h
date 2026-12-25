@@ -25,6 +25,7 @@
 namespace shm {
 
 using owlet::int32;
+using owlet::usize;
 
 namespace gpu = owlet::gl;
 namespace d3 = owlet::d3;
@@ -32,8 +33,9 @@ namespace d3 = owlet::d3;
 struct Geometry {
     gpu::VertexArray self;
     gpu::Buffer vbuffer;
-    gpu::Buffer ibuffer;
     d3::Transform transform;
+    gpu::Texture2D normal_map;
+    usize cnt = 0;
 };
 
 struct Shader {

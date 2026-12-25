@@ -40,8 +40,10 @@ struct SimpleApp : engine::App<SimpleApp> {
 
         m_vbuffer = std::make_unique<gl::Buffer>(MainWindow().GL());
         m_ibuffer = std::make_unique<gl::Buffer>(MainWindow().GL());
-        usize v_in_bytes = shape.VerticesInBytes();
-        usize i_in_bytes = shape.ElementsInBytes();
+
+        using d3::bufsize;
+        usize v_in_bytes = bufsize(shape.vertices);
+        usize i_in_bytes = bufsize(shape.elements);
 
         m_vbuffer->Alloc(v_in_bytes, shape.vertices.data(), gl::Buffer::Usage::StaticDraw);
         m_ibuffer->Alloc(i_in_bytes, shape.elements.data(), gl::Buffer::Usage::StaticRead);

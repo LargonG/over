@@ -2,6 +2,10 @@
 
 #define PI 3.14
 
+uniform struct Material {
+    sampler2D normal_map;
+} u_material;
+
 uniform struct DirectionalLight {
     sampler2D depth_map;
     vec3 direction;
@@ -22,9 +26,18 @@ in vertex_output {
     vec3 normal;
     vec2 uv;
     vec4 light_space_position;
+    mat3 tbn;
+    flat int use;
 } vs_out;
 
 out vec4 o_color;
+
+vec3 get_normal() {
+    vec3 first = int(vs_out.use == 0) * vs_out.normal;
+    vec3 normal = texture(u_material.normal_map, vs_out.uv).rgb * 2.0 - 1.0;
+    vec3 second = int(vs_out.use != 0) * vs_out.tbn * normal;
+    return normalize(first + second);
+}
 
 float calculate_directional_light_shadow(vec4 position, vec3 abs_position) {
     vec3 projection_position = position.xyz / position.w;
@@ -50,12 +63,12 @@ float calculate_directional_light_shadow(vec4 position, vec3 abs_position) {
 
     shadow /= k;
 
-    return shadow;
+    return clamp(shadow, 0.0, 0.99);
 }
 
 vec4 calculate_directional_light_value() {
     vec3 color = vec3(0.8, 0.7, 0.4);
-    vec3 normal = normalize(vs_out.normal);
+    vec3 normal = get_normal();
     vec3 light_color = vec3(0.5);
 
     vec3 ambient_light = 0.15 * light_color;
@@ -104,12 +117,12 @@ float calculate_point_light_shadow(vec3 position) {
 
     shadow /= float(samples);
 
-    return shadow;
+    return clamp(shadow, 0.0, 0.99);
 }
 
 vec4 calculate_point_light_value() {
     vec3 color = vec3(0.8, 0.7, 0.4);
-    vec3 normal = normalize(vs_out.normal);
+    vec3 normal = get_normal();
     vec3 light_color = vec3(0.5);
 
     vec3 ambient_light = 0.15 * light_color;

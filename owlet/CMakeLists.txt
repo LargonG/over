@@ -70,6 +70,7 @@ set(p_core
     debug/log.cpp
 
     utils/files.cpp
+    utils/stb_image_impl.cpp
 )
 list(TRANSFORM p_core PREPEND "src/owlet/")
 
@@ -88,6 +89,7 @@ target_link_libraries(
     PUBLIC glad::glad2
     PUBLIC glfw
     PUBLIC glm::glm
+    PUBLIC stb
     # PRIVATE assimp::assimp
 )
 
