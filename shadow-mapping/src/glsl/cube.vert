@@ -38,6 +38,7 @@ out vertex_output {
     vec3 t_sun_light_direction;
     vec3 t_point_light_position;
     vec3 t_camera_position;
+    mat3 tbn;
     flat int use;
 } vs_out;
 
@@ -58,7 +59,7 @@ void main() {
     
     vs_out.use = int(length(a_tangent) > 0);
     mat3 tbn = transpose(mat3(t, b, n));
-
+    vs_out.tbn = tbn;
     vs_out.t_position = tbn * vs_out.position;
     vs_out.t_sun_light_direction = tbn * u_directional_light.direction;
     vs_out.t_point_light_position = tbn * u_point_light.position;

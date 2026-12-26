@@ -4,6 +4,7 @@
 
 uniform struct Material {
     sampler2D normal_map;
+    sampler2D displacement_map;
 } u_material;
 
 uniform struct DirectionalLight {
@@ -33,14 +34,15 @@ in vertex_output {
     vec3 t_sun_light_direction;
     vec3 t_point_light_position;
     vec3 t_camera_position;
+    mat3 tbn;
     flat int use;
 } vs_out;
 
 out vec4 o_color;
 
-vec3 get_normal() {
+vec3 get_normal(vec2 uv) {
     vec3 first = int(vs_out.use == 0) * vs_out.normal;
-    vec3 normal = texture(u_material.normal_map, vs_out.uv).rgb * 2.0 - 1.0;
+    vec3 normal = texture(u_material.normal_map, uv).rgb * 2.0 - 1.0;
     vec3 second = int(vs_out.use != 0) * normal;
     return normalize(first + second);
 }
@@ -63,6 +65,26 @@ vec3 get_point_light_position() {
 vec3 get_camera_position() {
     return int(vs_out.use == 0) * u_camera.position +
            int(vs_out.use != 0) * vs_out.t_camera_position;
+}
+
+vec3 calc_diffuse(vec3 light_direction, vec3 normal, vec3 light) {
+    float diffuse = max(dot(light_direction, normal), 0.0);
+    return diffuse * light;
+}
+
+vec3 calc_specular(vec3 camera_direction, vec3 light_direction, vec3 normal, vec3 light) {
+    vec3 halfway_direction = normalize(light_direction + camera_direction);
+    float specular = max(dot(halfway_direction, normal), 0.0);
+    specular = pow(specular, 64.0);
+    return specular * light;
+}
+
+vec3 calc_blin_phong(vec3 camera_direction, vec3 light_direction, vec3 normal, vec3 light, float shadow) {
+    vec3 ambient_light = 0.15 * light;
+    vec3 diffuse_light = calc_diffuse(light_direction, normal, light);
+    vec3 specular_light = calc_specular(camera_direction, light_direction, normal, light);
+
+    return ambient_light + (1.0 - shadow) * (diffuse_light + specular_light);
 }
 
 float calculate_directional_light_shadow(vec4 position, vec3 abs_position) {
@@ -91,31 +113,6 @@ float calculate_directional_light_shadow(vec4 position, vec3 abs_position) {
 
     return clamp(shadow, 0.0, 0.99);
 }
-
-vec4 calculate_directional_light_value() {
-    vec3 color = vec3(0.8, 0.7, 0.4);
-    vec3 normal = get_normal();
-    vec3 light_color = vec3(0.5);
-
-    vec3 ambient_light = 0.15 * light_color;
-
-    vec3 light_direction = normalize(get_sun_light_direction());
-    float diffuse = max(dot(light_direction, normal), 0.0);
-    vec3 diffuse_light = diffuse * light_color;
-
-    vec3 camera_direction = normalize(get_camera_position() - get_position());
-    vec3 halfway_direction = normalize(light_direction + camera_direction);
-    float specular = pow(max(dot(normal, halfway_direction), 0.0), 64.0);
-    vec3 specular_light = specular * light_color;
-
-    float shadow = calculate_directional_light_shadow(vs_out.sun_light_space_position, vs_out.position);
-    vec3 result_light = ambient_light + (1.0 - shadow) * (diffuse_light + specular_light);
-    
-    vec3 result_color = result_light * color;
-
-    return vec4(result_color, 1.0);
-}
-
 
 float calculate_point_light_shadow(vec3 position) {
     vec3 relative_position = position - u_point_light.position;
@@ -146,32 +143,113 @@ float calculate_point_light_shadow(vec3 position) {
     return clamp(shadow, 0.0, 0.99);
 }
 
-vec4 calculate_point_light_value() {
-    vec3 color = vec3(0.8, 0.7, 0.4);
-    vec3 normal = get_normal();
-    vec3 light_color = vec3(0.5);
+// vec2 parallax_mapping(
+//     in vec2 uv, 
+//     in vec3 fragment_position, 
+//     in vec3 camera_position, 
+//     in float max_height,
+//     out vec3 delta) {
+//     const float samples = 20;
+//     vec3 camera_direction = normalize(camera_position - fragment_position);
 
-    vec3 ambient_light = 0.15 * light_color;
+//     // float layer_depth = 1.0 / samples;
+//     // float current_layer_depth = 0.0;
+//     // vec2 p = camera_direction.xy * max_height;
+//     // vec2 delta_uv = p / samples;
 
-    vec3 light_direction = normalize(get_point_light_position() - get_position());
-    float diffuse = max(dot(light_direction, normal), 0.0);
-    vec3 diffuse_light = diffuse * light_color;
+//     // vec2 current_uv = uv;
+//     // float current_depth_map_value = texture(u_material.displacement_map, current_uv).r;
 
-    vec3 camera_direction = normalize(get_camera_position() - get_position());
-    vec3 halfway_direction = normalize(light_direction + camera_direction);
-    float specular = pow(max(dot(normal, halfway_direction), 0.0), 64.0);
-    vec3 specular_light = specular * light_color;
+//     // while (current_layer_depth < current_depth_map_value) {
+//     //     current_uv -= delta_uv;
+//     //     current_depth_map_value = texture(u_material.displacement_map, current_uv).r;
+//     //     current_layer_depth += layer_depth;
+//     // }
 
-    float shadow = calculate_point_light_shadow(vs_out.position);
-    vec3 result_light = ambient_light + (1.0 - shadow) * (diffuse_light + specular_light);
-    
-    vec3 result_color = result_light * color;
+//     // return current_uv;
 
-    return vec4(result_color, 1.0);
+//     vec3 start_position = fragment_position + camera_direction * max_height;
+//     vec3 ray = fragment_position - start_position;
+
+//     for (float i = 0; i <= samples; i++) {
+//         float p = i / samples;
+//         delta = ray * p;
+
+//         vec3 sample_position = start_position + delta;
+//         vec2 sample_uv = uv - vec2(delta);
+//         float height = 1.0 - texture(u_material.displacement_map, sample_uv).r;
+
+//         if (sample_position.z < height) {
+//             break;
+//         }
+//     }
+
+//     return uv - vec2(delta);
+// }
+
+
+vec2 parallax_mapping(
+    in vec2 uv,
+    in vec3 fragment_position,
+    in vec3 camera_position,
+    in float max_height
+) {
+    // Он делает вглубь, я пытаюсь сделать наружу.
+    const float min_samples = 5;
+    const float max_samples = 100;
+
+
+
+    vec3 camera_direction = normalize(camera_position - fragment_position);
+    float samples = mix(min_samples, max_samples, abs(dot(vec3(0.0, 0.0, 1.0), camera_direction)));
+    vec2 start_position = fragment_position.xy - camera_direction.xy / camera_direction.z * max_height;
+    vec2 ray = fragment_position.xy - start_position;
+
+    vec2 current_uv = uv;
+    float current_uv_height = (1.0 - texture(u_material.displacement_map, current_uv).r) * max_height;
+    float current_height = max_height;
+
+    float t = 1.0 / samples;
+    vec2 delta = -ray * t;
+
+    while (current_height > current_uv_height) {
+        current_uv += delta.xy;
+        current_height -= max_height * t;
+        current_uv_height = (1.0 - texture(u_material.displacement_map, current_uv).r) * max_height;
+    }
+
+    return current_uv;
 }
 
 void main() {
-    o_color = calculate_point_light_value() + calculate_directional_light_value();
+    vec3 color = vec3(0.8, 0.7, 0.4);
+    vec3 offset;
+    vec2 uv = parallax_mapping(vs_out.uv, vs_out.t_position, vs_out.t_camera_position, 0.015);
+    if (uv.x < 0 || uv.y < 0 || uv.x > 1.0 || uv.y > 1.0) {
+        discard;
+    }
+
+    // vec2 uv = parallax_mapping(vs_out.uv, vs_out.t_position, vs_out.t_camera_position, 0.1, offset);
+
+    // vec2 uv = vs_out.uv + float(vs_out.use != 0) * vec2(-offset);
+
+    vec3 normal = get_normal(uv);
+
+    vec3 sun_light = vec3(0.5);
+    vec3 point_light = vec3(0.5);
+
+    vec3 sun_light_direction = normalize(get_sun_light_direction());
+    vec3 point_light_direction = normalize(get_point_light_position() - get_position());
+    vec3 camera_direction = normalize(get_camera_position() - get_position());
+
+    float sun_shadow = calculate_directional_light_shadow(vs_out.sun_light_space_position, vs_out.position);
+    float point_shadow = calculate_point_light_shadow(vs_out.position);
+
+    vec3 result_light =
+    calc_blin_phong(camera_direction, sun_light_direction, normal, sun_light, sun_shadow) +
+    calc_blin_phong(camera_direction, point_light_direction, normal, point_light, point_shadow);
+
+    o_color = vec4(result_light * color, 1.0);
 
     float rgamma = 1 / 2.2;
     o_color.xyz = pow(o_color.xyz, vec3(rgamma));

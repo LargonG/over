@@ -34,7 +34,10 @@ struct Geometry {
     gpu::VertexArray self;
     gpu::Buffer vbuffer;
     d3::Transform transform;
+
     gpu::Texture2D normal_map;
+    gpu::Texture2D displacement_map;
+
     usize cnt = 0;
 };
 

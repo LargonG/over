@@ -82,6 +82,7 @@ ShadowScene::ShadowScene(owlet::gl::Context* gl)
           .vbuffer = gpu::Buffer(gl),
           .transform = d3::Transform(),
           .normal_map = gpu::Texture2D(gl),
+          .displacement_map = gpu::Texture2D(gl),
           .cnt = 0,
       }),
       m_plane({
@@ -89,6 +90,7 @@ ShadowScene::ShadowScene(owlet::gl::Context* gl)
           .vbuffer = gpu::Buffer(gl),
           .transform = d3::Transform(),
           .normal_map = gpu::Texture2D(gl),
+          .displacement_map = gpu::Texture2D(gl),
           .cnt = 0,
       }),
       m_state(gl),
@@ -222,7 +224,7 @@ void ShadowScene::Load() {
         {
             using owlet::utils::ReadImage;
             using std::filesystem::current_path;
-            auto img = ReadImage(current_path() / "resources" / "normal_map.jpg");
+            auto img = ReadImage(current_path() / "resources" / "normal_map_2.jpg");
 
             m_plane
                 .normal_map    //
@@ -237,6 +239,27 @@ void ShadowScene::Load() {
                        img.data.data()             //
                        )
                 .Bake();
+        }
+
+        {
+            using owlet::utils::ReadImage;
+            using std::filesystem::current_path;
+            auto w = ReadImage(current_path() / "resources" / "displacement_map.jpg");
+
+            fmt::println("{} {} {}", w.width, w.height, w.channels);
+
+            m_plane
+                .displacement_map    //
+                .Alloc(GL_RGB32F, {w.width, w.height})
+                .Filter(gpu::TextureMinFilter::Linear2, gpu::TextureMagFilter::Linear)
+                .Wrap(gpu::TextureWrap::ToEdge, gpu::TextureWrap::ToEdge)
+                .Write(0,                      //
+                       {0, 0},                 //
+                       {w.width, w.height},    //
+                       GL_RGB,                 //
+                       GL_UNSIGNED_BYTE,       //
+                       w.data.data()           //
+                );
         }
     }
 
@@ -270,7 +293,8 @@ void ShadowScene::Load() {
             .Track("u_camera.position", false)
             .Track("u_directional_light.space", false)
             .Track("u_directional_light.depth_map", false)
-            .Track("u_directional_light.direction", false);
+            .Track("u_directional_light.direction", false)
+            .Track("u_material.displacement_map");
     }
 
     // sun light
@@ -471,10 +495,12 @@ void ShadowScene::Update(float dt) {
         m_player.shader.material.UpdateUniform("u_point_light.position", point_light.position);
         m_player.shader.material.UpdateUniform("u_point_light.far_plane", 10.0f);
         m_player.shader.material.UpdateSampler("u_material.normal_map", 2);
+        m_player.shader.material.UpdateSampler("u_material.displacement_map", 3);
 
         m_sun.depth_texture.AttachUniform(0);
         m_point_light.depth_map.AttachUniform(1);
         m_plane.normal_map.AttachUniform(2);
+        m_plane.displacement_map.AttachUniform(3);
 
         m_state.Begin(nullptr);
         draw(m_player.shader.material);
