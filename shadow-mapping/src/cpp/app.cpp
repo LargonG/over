@@ -14,8 +14,8 @@ namespace shm {
 App::App() : owlet::utils::DefaultApp() {
     CreateWindow(
         {
-            .width = 1920,
-            .height = 980,
+            .width = 1000,
+            .height = 562,
             .title = "Shadow mapping",
             .gl = std::make_optional(owlet::gl::Version{
                 .major = 4,

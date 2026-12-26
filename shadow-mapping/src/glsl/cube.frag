@@ -195,10 +195,8 @@ vec2 parallax_mapping(
     in float max_height
 ) {
     // Он делает вглубь, я пытаюсь сделать наружу.
-    const float min_samples = 20;
-    const float max_samples = 200;
-
-
+    const float min_samples = 8;
+    const float max_samples = 100;
 
     vec3 camera_direction = normalize(camera_position - fragment_position);
     float samples = mix(min_samples, max_samples, abs(dot(vec3(0.0, 0.0, 1.0), camera_direction)));
@@ -206,19 +204,30 @@ vec2 parallax_mapping(
     vec2 ray = fragment_position.xy - start_position;
 
     vec2 current_uv = uv;
-    float current_uv_height = texture(u_material.displacement_map, current_uv).r * max_height;
-    float current_height = max_height;
+    float current_uv_height = texture(u_material.displacement_map, current_uv).r;
+    float current_height = 1.0;
 
     float t = 1.0 / samples;
     vec2 delta = -ray * t;
 
     while (current_height > current_uv_height) {
-        current_uv += delta.xy;
-        current_height -= max_height * t;
-        current_uv_height = texture(u_material.displacement_map, current_uv).r * max_height;
+        current_uv += delta;
+        current_height -= t;
+        current_uv_height = texture(u_material.displacement_map, current_uv).r;
     }
 
-    return current_uv;
+    vec2 previous_uv = current_uv - delta;
+    float previous_height = current_height + t;
+    float previous_uv_height = texture(u_material.displacement_map, previous_uv).r;
+
+    float after_height = current_uv_height - current_height;
+    float before_height = previous_height - previous_uv_height;
+
+    float w = after_height / (after_height + before_height);
+
+    vec2 result_uv = previous_uv * w + current_uv * (1.0 - w);
+
+    return result_uv;
 }
 
 void main() {
