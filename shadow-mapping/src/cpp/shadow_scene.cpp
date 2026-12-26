@@ -246,8 +246,6 @@ void ShadowScene::Load() {
             using std::filesystem::current_path;
             auto w = ReadImage(current_path() / "resources" / "displacement_map.jpg");
 
-            fmt::println("{} {} {}", w.width, w.height, w.channels);
-
             m_plane
                 .displacement_map    //
                 .Alloc(GL_RGB32F, {w.width, w.height})
