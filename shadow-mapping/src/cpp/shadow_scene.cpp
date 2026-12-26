@@ -224,7 +224,7 @@ void ShadowScene::Load() {
         {
             using owlet::utils::ReadImage;
             using std::filesystem::current_path;
-            auto img = ReadImage(current_path() / "resources" / "normal_map_2.jpg");
+            auto img = ReadImage(current_path() / "resources" / "normal_map_3.jpg");
 
             m_plane
                 .normal_map    //
@@ -244,7 +244,7 @@ void ShadowScene::Load() {
         {
             using owlet::utils::ReadImage;
             using std::filesystem::current_path;
-            auto w = ReadImage(current_path() / "resources" / "displacement_map.jpg");
+            auto w = ReadImage(current_path() / "resources" / "displacement_map_3.jpg");
 
             m_plane
                 .displacement_map    //
@@ -254,7 +254,7 @@ void ShadowScene::Load() {
                 .Write(0,                      //
                        {0, 0},                 //
                        {w.width, w.height},    //
-                       GL_RGB,                 //
+                       GL_RED,                 //
                        GL_UNSIGNED_BYTE,       //
                        w.data.data()           //
                 );

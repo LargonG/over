@@ -195,8 +195,8 @@ vec2 parallax_mapping(
     in float max_height
 ) {
     // Он делает вглубь, я пытаюсь сделать наружу.
-    const float min_samples = 5;
-    const float max_samples = 100;
+    const float min_samples = 20;
+    const float max_samples = 200;
 
 
 
@@ -206,7 +206,7 @@ vec2 parallax_mapping(
     vec2 ray = fragment_position.xy - start_position;
 
     vec2 current_uv = uv;
-    float current_uv_height = (1.0 - texture(u_material.displacement_map, current_uv).r) * max_height;
+    float current_uv_height = texture(u_material.displacement_map, current_uv).r * max_height;
     float current_height = max_height;
 
     float t = 1.0 / samples;
@@ -215,7 +215,7 @@ vec2 parallax_mapping(
     while (current_height > current_uv_height) {
         current_uv += delta.xy;
         current_height -= max_height * t;
-        current_uv_height = (1.0 - texture(u_material.displacement_map, current_uv).r) * max_height;
+        current_uv_height = texture(u_material.displacement_map, current_uv).r * max_height;
     }
 
     return current_uv;
