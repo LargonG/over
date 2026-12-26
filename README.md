@@ -21,7 +21,8 @@ Depth-based shadow mapping.
 - Point light (cubemap)
 - Forward rendering
 
-<img width="3574" height="1891" alt="изображение" src="https://github.com/user-attachments/assets/bf784df5-53f9-43a5-96de-f5196b418622" />
+<img width="1902" height="922" alt="изображение" src="https://github.com/user-attachments/assets/be1f9b5c-c9e3-48dc-b507-c930b9ee339c" />
+
 
 ## Over core/engine
 _`C++17`, `OpenGL 3.0`, `glad`_
