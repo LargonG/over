@@ -417,7 +417,7 @@ void ShadowScene::Load() {
             .Attach(GL_DEPTH_ATTACHMENT, self.depth_buffer)
             .DrawBuffers({GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1});
 
-        std::tuple<int32, int32> window_size = {1920 * 2, 1080 * 2};
+        std::tuple<int32, int32> window_size = {int32(1920 * 1.5), int32(1080 * 1.5)};
 
         self.light_buffer    //
             .Alloc(GL_RGBA32F, window_size, 4)
