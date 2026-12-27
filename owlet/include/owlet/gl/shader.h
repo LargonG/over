@@ -46,8 +46,8 @@ struct Shader : Object<ShaderId> {
     static GLint GetParameter(Context* gl, ShaderId id, Shader::Parameter param);
 
   public:
-    void Sources(std::span<const std::string> sources);
-    void Sources(std::initializer_list<std::string> sources) {
+    Shader& Sources(std::span<const std::string> sources);
+    Shader& Sources(std::initializer_list<std::string> sources) {
         return Sources(std::span<const std::string>(sources.begin(), sources.end()));
     }
 
@@ -56,6 +56,7 @@ struct Shader : Object<ShaderId> {
     bool Compile();
     bool IsCompiled();
     std::string InfoLog();
+    void RequireCompile(std::string_view label = "");
 
   protected:
     explicit Shader(GLenum type, Context* gl, std::function<ShaderAllocator*(Context*)>,

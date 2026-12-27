@@ -1,3 +1,4 @@
+#include <owlet/debug/require.h>
 #include <owlet/gl/frame_buffer.h>
 
 #include <utility>

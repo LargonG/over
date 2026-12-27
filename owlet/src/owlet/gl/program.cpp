@@ -51,6 +51,13 @@ bool Program::IsLinked() {
     return GetParameter(Parameter::LinkStatus) == GL_TRUE;
 }
 
+void Program::RequireLink(std::string_view label) {
+    Link();
+
+    debug::Require(IsLinked(),    //
+                   fmt::format("\nLabel: {}\nProgram linkage error: {}", label, InfoLog()));
+}
+
 std::string Program::InfoLog() {
     auto* gl = GL();
     GLint length = GetParameter(Parameter::InfoLogLength);

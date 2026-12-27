@@ -1,3 +1,4 @@
+#include <owlet/debug/require.h>
 #include <owlet/gl/allocator.h>
 #include <owlet/gl/shader.h>
 
@@ -73,7 +74,7 @@ static auto CStyle(std::span<std::string> values) {
     return std::make_tuple(strs, lens);
 }
 
-void Shader::Sources(std::span<const std::string> sources) {
+Shader& Shader::Sources(std::span<const std::string> sources) {
     m_sources.clear();
     m_sources.reserve(sources.size());
     std::copy(sources.begin(), sources.end(), std::back_inserter(m_sources));
@@ -82,6 +83,8 @@ void Shader::Sources(std::span<const std::string> sources) {
 
     GL()->ShaderSource(RawId(), static_cast<GLsizei>(sources.size()), strs.data(), lens.data());
     debug::GLCheckError(GL());
+
+    return *this;
 }
 
 bool Shader::Compile() {
@@ -111,6 +114,12 @@ std::string Shader::InfoLog() {
     info_log.resize(actual_length);
 
     return info_log;
+}
+
+void Shader::RequireCompile(std::string_view label) {
+    Compile();
+
+    debug::Require(IsCompiled(), fmt::format("\nLabel: {}\nShader compilation error:\n{}", label, InfoLog()));
 }
 
 VertexShader::VertexShader(Context* gl, ShaderAllocator* alloc)

@@ -38,8 +38,6 @@ in vertex_output {
     flat int use;
 } vs_out;
 
-out vec4 o_color;
-
 vec3 get_normal(vec2 uv) {
     vec3 first = int(vs_out.use == 0) * vs_out.normal;
     vec3 normal = texture(u_material.normal_map, uv).rgb * 2.0 - 1.0;
@@ -189,6 +187,11 @@ vec2 parallax_mapping(
     return result_uv;
 }
 
+uniform float u_brightness_border;
+
+layout(location = 0) out vec4 o_color;
+layout(location = 1) out vec3 o_brightness;
+
 void main() {
     vec3 color = vec3(0.8, 0.7, 0.4);
     vec3 offset;
@@ -215,11 +218,7 @@ void main() {
 
     vec3 hdr_color = result_light * color;
 
-    // hdr
-    const float exposure = 0.01;
-    o_color = vec4(vec3(1.0) - exp(-hdr_color * exposure), 1.0);
-
-    float rgamma = 1 / 2.2;
-    o_color.xyz = pow(o_color.xyz, vec3(rgamma));
-
+    float brightness = dot(hdr_color, vec3(0.2126, 0.7152, 0.0722));
+    o_color = vec4(hdr_color, 1.0);
+    o_brightness = hdr_color * clamp(brightness / u_brightness_border - 0.5, 0.0, 1.0);
 }

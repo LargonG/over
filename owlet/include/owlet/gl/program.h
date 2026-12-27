@@ -49,6 +49,7 @@ struct Program : Object<ProgramId> {
 
     void Link();
     bool IsLinked();
+    void RequireLink(std::string_view label = "");
 
     std::string InfoLog();
 

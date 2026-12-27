@@ -49,7 +49,7 @@ struct Shader {
     gpu::Program program;
     gpu::Material material;
 
-    Shader(gpu::Context* gl) : vertex(gl), geometry(gl), fragment(gl), program(gl), material(program) {}
+    explicit Shader(gpu::Context* gl) : vertex(gl), geometry(gl), fragment(gl), program(gl), material(program) {}
 
     Shader(Shader&& other) noexcept
         : vertex(std::move(other.vertex)),
@@ -76,6 +76,19 @@ struct Shader {
 
         return *this;
     }
+
+    void Apply(std::string_view label, bool use_geometry = false) {
+        program    //
+            .Attach(vertex)
+            .Attach(fragment);
+        if (use_geometry) {
+            program.Attach(geometry);
+        }
+
+        program.RequireLink(label);
+
+        material.Refresh();
+    }
 };
 
 struct DirectionalLight {
@@ -97,6 +110,26 @@ struct PointLight {
 
 struct Player {
     owlet::objects::Camera camera;
+
+    Shader shader;
+};
+
+struct Screen {
+    gpu::FrameBuffer frame;
+
+    gpu::Texture2D light_buffer;
+    gpu::Texture2D brightness_buffer;
+    gpu::RenderBuffer depth_buffer;
+
+    gpu::VertexArray rect;
+    gpu::Buffer vbuf;
+    gpu::Buffer ibuf;
+};
+
+struct Blur {
+    gpu::FrameBuffer frame;
+    gpu::Texture2D ping;
+    gpu::Texture2D pong;
 
     Shader shader;
 };
@@ -125,5 +158,9 @@ struct ShadowScene : owlet::engine::Scene {
     PointLight m_point_light;
 
     Player m_player;
+
+    Screen m_screen;
+    Shader m_accumulator_shader;
+    Blur m_blur;
 };
 }    // namespace shm
