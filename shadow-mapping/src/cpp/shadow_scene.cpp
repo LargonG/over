@@ -109,6 +109,7 @@ ShadowScene::ShadowScene(owlet::gl::Context* gl)
           .depth_frame = gpu::FrameBuffer(gl),
           .depth_texture = gpu::Texture2D(gl),
           .shader = Shader(gl),    // move ctor
+          .calculated = false,
       }),
       m_point_light({
           // non-comfort:
@@ -120,6 +121,7 @@ ShadowScene::ShadowScene(owlet::gl::Context* gl)
           .depth_map = gpu::CubeMap(gl),
 
           .shader = Shader(gl),
+          .calculated = false,
       }),
       m_player({
           .camera = owlet::objects::Camera(m_settings,
@@ -550,7 +552,7 @@ void ShadowScene::Update(float dt) {
     };
 
     // point light depth map
-    {
+    if (not m_point_light.calculated) {
         auto& light = m_point_light;
 
         light.shader.program.Use();
@@ -579,10 +581,12 @@ void ShadowScene::Update(float dt) {
         m_state.End();
 
         light.depth_frame.Unbind();
+
+        light.calculated = true;
     }
 
     // directional light depth map
-    {
+    if (not m_sun.calculated) {
         m_sun.shader.program.Use();
         auto [width, height] = m_sun.depth_texture.Size();
         m_sun.shader.program.GL()->Viewport(0, 0, static_cast<GLsizei>(width), static_cast<GLsizei>(height));
@@ -600,6 +604,7 @@ void ShadowScene::Update(float dt) {
         m_state.End();
 
         m_sun.depth_frame.Unbind();
+        m_sun.calculated = true;
     }
 
     // off-screen render

@@ -98,6 +98,7 @@ struct DirectionalLight {
     gpu::Texture2D depth_texture;
 
     Shader shader;
+    bool calculated;
 };
 
 struct PointLight {
@@ -106,6 +107,7 @@ struct PointLight {
     gpu::CubeMap depth_map;
 
     Shader shader;
+    bool calculated;
 };
 
 struct Player {
