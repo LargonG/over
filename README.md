@@ -21,9 +21,17 @@ Depth-based shadow mapping.
 - Point light (cubemap)
 - Forward rendering
 
+And other:
+- Normal mapping
+- Parallax mapping
+- Bloom effect
+
 <img width="1902" height="922" alt="изображение" src="https://github.com/user-attachments/assets/be1f9b5c-c9e3-48dc-b507-c930b9ee339c" />
 
 <img width="1412" height="818" alt="изображение" src="https://github.com/user-attachments/assets/ac0b2565-3102-4f92-a634-03e50ac75300" />
+
+#### With bloom
+<img width="1782" height="948" alt="изображение" src="https://github.com/user-attachments/assets/1fc7d4b2-24aa-4f69-9dd0-60d580eccc43" />
 
 
 ## Over core/engine
