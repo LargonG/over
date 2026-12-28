@@ -327,11 +327,11 @@ void ShadowScene::Load() {
 
         m_sun.shadow.shader
             .vertex    //
-            .Sources({ReadFile(current_path() / "glsl/depth_map.vert")})
+            .Sources({ReadFile(current_path() / "glsl" / "shadowing" / "sun.vert")})
             .RequireCompile();
         m_sun.shadow.shader
             .fragment    //
-            .Sources({ReadFile(current_path() / "glsl/depth_map.frag")})
+            .Sources({ReadFile(current_path() / "glsl" / "shadowing" / "sun.frag")})
             .RequireCompile();
 
         m_sun.shadow.shader.Apply("Sun shader");
@@ -368,15 +368,15 @@ void ShadowScene::Load() {
 
             self.shadow.shader
                 .vertex    //
-                .Sources({ReadFile(current_path() / "glsl" / "point_light.vert")})
+                .Sources({ReadFile(current_path() / "glsl" / "shadowing" / "lamp.vert")})
                 .RequireCompile();
             self.shadow.shader
                 .geometry    //
-                .Sources({ReadFile(current_path() / "glsl" / "point_light.geom")})
+                .Sources({ReadFile(current_path() / "glsl" / "shadowing" / "lamp.geom")})
                 .RequireCompile();
             self.shadow.shader
                 .fragment    //
-                .Sources({ReadFile(current_path() / "glsl" / "point_light.frag")})
+                .Sources({ReadFile(current_path() / "glsl" / "shadowing" / "lamp.frag")})
                 .RequireCompile();
         }
 
