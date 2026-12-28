@@ -65,9 +65,11 @@ const std::array<d3::Camera, 6> point_light_views(PointLight_ pt) {
         vec3(0, -1, 0)     //
     };
 
+    auto angle = glm::radians(90.0f);
+
     std::array<d3::Camera, 6> res;
     for (int32 i = 0; i < 6; i++) {
-        res[i] = d3::Camera(1.0f, pos, pos + dirs[i], ups[i], glm::radians(90.0f), pt.near_plane, pt.far_plane);
+        res[i] = d3::Camera(1.0f, pos, pos + dirs[i], ups[i], angle, pt.near_plane, pt.far_plane);
     }
     return res;
 }
@@ -78,21 +80,22 @@ ShadowScene::ShadowScene(owlet::gl::Context* gl)
           .global_up = glm::vec3(0.0f, 1.0f, 0.0f),
           .global_right = glm::vec3(1.0f, 0.0f, 0.0f),
       }),
+      m_brick({
+          .diffuse_map = gpu::Texture2D(gl),
+          .normal_map = gpu::Texture2D(gl),
+          .displacement_map = gpu::Texture2D(gl),
+      }),
       // sunlight
       m_cube({
           .self = gpu::VertexArray(gl),
           .vbuffer = gpu::Buffer(gl),
           .transform = d3::Transform(),
-          .normal_map = gpu::Texture2D(gl),
-          .displacement_map = gpu::Texture2D(gl),
           .cnt = 0,
       }),
       m_plane({
           .self = gpu::VertexArray(gl),
           .vbuffer = gpu::Buffer(gl),
           .transform = d3::Transform(),
-          .normal_map = gpu::Texture2D(gl),
-          .displacement_map = gpu::Texture2D(gl),
           .cnt = 0,
       }),
       m_state(gl),
@@ -106,49 +109,56 @@ ShadowScene::ShadowScene(owlet::gl::Context* gl)
                   .clip = {1.0f, 50.0f},
               },
               m_settings),
-          .depth_frame = gpu::FrameBuffer(gl),
-          .depth_texture = gpu::Texture2D(gl),
-          .shader = Shader(gl),    // move ctor
-          .calculated = false,
+          .shadow =
+              {
+                  .frame = gpu::FrameBuffer(gl),
+                  .texture = gpu::Texture2D(gl),
+                  .shader = Shader(gl),    // move ctor
+              },
       }),
-      m_point_light({
-          // non-comfort:
-          // - create 6 different positions that are actually one
-          // - 6 different projection matrices instead of 1
-          // - parameters' copying
+      m_lamp({
           .views = point_light_views(point_light),
-          .depth_frame = gpu::FrameBuffer(gl),
-          .depth_map = gpu::CubeMap(gl),
-
-          .shader = Shader(gl),
-          .calculated = false,
+          .shadow =
+              {
+                  .frame = gpu::FrameBuffer(gl),
+                  .texture = gpu::CubeMap(gl),
+                  .shader = Shader(gl),
+              },
       }),
-      m_player({
-          .camera = owlet::objects::Camera(m_settings,
-                                           owlet::objects::Camera::Settings{
-                                               .forward_speed = 10.0f,
-                                               .backward_speed = 2.0f,
-                                               .side_speed = 5.0f,
-                                               .sensitivity = 1.0f,
-                                               .vertical_border = 0.001f,
-                                           }),
-          .shader = Shader(gl),
-      }),
+      m_main_camera(m_settings,
+                    objects::Camera::Settings{
+                        .forward_speed = 10.0f,
+                        .backward_speed = 2.0f,
+                        .side_speed = 5.0f,
+                        .sensitivity = 1.0f,
+                        .vertical_border = 0.001f,
+                    }),
       m_screen({
-          .frame = gpu::FrameBuffer(gl),
-          .light_buffer = gpu::Texture2D(gl),
-          .brightness_buffer = gpu::Texture2D(gl),
-          .depth_buffer = gpu::RenderBuffer(gl),
-
           .rect = gpu::VertexArray(gl),
           .vbuf = gpu::Buffer(gl),
           .ibuf = gpu::Buffer(gl),
       }),
-      m_accumulator_shader(gl),
+      m_gbuffer({
+          .frame = gpu::FrameBuffer(gl),
+          .positions = gpu::Texture2D(gl),
+          .normals = gpu::Texture2D(gl),
+          .albedos = gpu::Texture2D(gl),
+          .depth = gpu::RenderBuffer(gl),
+          .shader = Shader(gl),
+      }),
+      m_lbuffer({
+          .frame = gpu::FrameBuffer(gl),
+          .light = gpu::Texture2D(gl),
+          .brightness = gpu::Texture2D(gl),
+          .shader = Shader(gl),
+      }),
       m_blur({
           .frame = gpu::FrameBuffer(gl),
           .ping = gpu::Texture2D(gl),
           .pong = gpu::Texture2D(gl),
+          .shader = Shader(gl),
+      }),
+      m_accumulator({
           .shader = Shader(gl),
       }) {
     glfwSetInputMode(App::Instance()->MainWindow().Raw(), GLFW_CURSOR, GLFW_CURSOR_DISABLED);
@@ -156,7 +166,57 @@ ShadowScene::ShadowScene(owlet::gl::Context* gl)
 }
 
 void ShadowScene::Load() {
-    // cube
+    // Brick texture material initialization
+    {
+        using owlet::utils::ReadImage;
+        using std::filesystem::current_path;
+        auto diffuse_map_texture = ReadImage(current_path() / "resources" / "diffuse_map_3.jpg");
+        auto normal_map_texture = ReadImage(current_path() / "resources" / "normal_map_3.jpg");
+        auto displacement_map_texture = ReadImage(current_path() / "resources" / "displacement_map_3.jpg");
+
+        m_brick
+            .diffuse_map    //
+            .Alloc(GL_RGB32F, {diffuse_map_texture.width, diffuse_map_texture.height}, 5)
+            .Filter(gpu::TextureMinFilter::Linear2, gpu::TextureMagFilter::Linear)
+            .Wrap(gpu::TextureWrap::ToBorder, gpu::TextureWrap::ToBorder)
+            .Write(0,                                                          //
+                   {0, 0},                                                     //
+                   {diffuse_map_texture.width, diffuse_map_texture.height},    //
+                   GL_RGB,                                                     //
+                   GL_UNSIGNED_BYTE,                                           //
+                   diffuse_map_texture.data.data()                             //
+                   )
+            .Bake();
+
+        m_brick
+            .normal_map    //
+            .Alloc(GL_RGB32F, {normal_map_texture.width, normal_map_texture.height}, 5)
+            .Filter(gpu::TextureMinFilter::Linear2, gpu::TextureMagFilter::Linear)
+            .Wrap(gpu::TextureWrap::ToBorder, gpu::TextureWrap::ToBorder)
+            .Write(0,                                                        //
+                   {0, 0},                                                   //
+                   {normal_map_texture.width, normal_map_texture.height},    //
+                   GL_RGB,                                                   //
+                   GL_UNSIGNED_BYTE,                                         //
+                   normal_map_texture.data.data()                            //
+                   )
+            .Bake();
+
+        m_brick
+            .displacement_map    //
+            .Alloc(GL_RGB32F, {displacement_map_texture.width, displacement_map_texture.height})
+            .Filter(gpu::TextureMinFilter::Linear2, gpu::TextureMagFilter::Linear)
+            .Wrap(gpu::TextureWrap::ToEdge, gpu::TextureWrap::ToEdge)
+            .Write(0,                                                                    //
+                   {0, 0},                                                               //
+                   {displacement_map_texture.width, displacement_map_texture.height},    //
+                   GL_RED,                                                               //
+                   GL_UNSIGNED_BYTE,                                                     //
+                   displacement_map_texture.data.data()                                  //
+            );
+    }
+
+    // Cube geometry initialization
     {
         auto vertices = d3::Flatten(d3::Cube());
         auto normals = d3::GenerateNormals(vertices);
@@ -186,7 +246,7 @@ void ShadowScene::Load() {
         m_cube.cnt = vertices.size();
     }
 
-    // plane
+    // Plane geometry initialization
     {
         auto vertices = d3::Flatten(d3::Plane());
         auto normals = d3::GenerateNormals(vertices);
@@ -241,118 +301,43 @@ void ShadowScene::Load() {
         m_plane.transform.scale *= 5.0;
 
         m_plane.cnt = vertices.size();
-
-        {
-            using owlet::utils::ReadImage;
-            using std::filesystem::current_path;
-            auto img = ReadImage(current_path() / "resources" / "normal_map_3.jpg");
-
-            m_plane
-                .normal_map    //
-                .Alloc(GL_RGB32F, {img.width, img.height}, 5)
-                .Filter(gpu::TextureMinFilter::Linear2, gpu::TextureMagFilter::Linear)
-                .Wrap(gpu::TextureWrap::ToBorder, gpu::TextureWrap::ToBorder)
-                .Write(0,                          //
-                       {0, 0},                     //
-                       {img.width, img.height},    //
-                       GL_RGB,                     //
-                       GL_UNSIGNED_BYTE,           //
-                       img.data.data()             //
-                       )
-                .Bake();
-        }
-
-        {
-            using owlet::utils::ReadImage;
-            using std::filesystem::current_path;
-            auto w = ReadImage(current_path() / "resources" / "displacement_map_3.jpg");
-
-            m_plane
-                .displacement_map    //
-                .Alloc(GL_RGB32F, {w.width, w.height})
-                .Filter(gpu::TextureMinFilter::Linear2, gpu::TextureMagFilter::Linear)
-                .Wrap(gpu::TextureWrap::ToEdge, gpu::TextureWrap::ToEdge)
-                .Write(0,                      //
-                       {0, 0},                 //
-                       {w.width, w.height},    //
-                       GL_RED,                 //
-                       GL_UNSIGNED_BYTE,       //
-                       w.data.data()           //
-                );
-        }
     }
 
-    // player shaders
-    {
-        using owlet::utils::ReadFile;
-        using std::filesystem::current_path;
-
-        m_player.shader
-            .vertex    //
-            .Sources({ReadFile(current_path() / "glsl" / "main.vert")})
-            .RequireCompile();
-        m_player.shader
-            .fragment    //
-            .Sources({ReadFile(current_path() / "glsl" / "main.frag")})
-            .RequireCompile();
-
-        m_player.shader
-            .program    //
-            .Attach(m_player.shader.vertex)
-            .Attach(m_player.shader.fragment)
-            .RequireLink();
-
-        m_player.shader.material.Refresh()
-            .Track("u_mvp.model")
-            .Track("u_mvp.view")
-            .Track("u_mvp.projection")
-            .Track("u_camera.position", false)
-            .Track("u_directional_light.space", false)
-            .Track("u_directional_light.depth_map", false)
-            .Track("u_directional_light.direction", false)
-            .Track("u_material.displacement_map");
-    }
-
-    // sun light
+    // Sun light initialization
     {
         const std::tuple<int32, int32> depth_map_size = std::make_tuple(1024, 1024);
 
-        m_sun
-            .depth_texture    // light shadow texture buffer
+        m_sun.shadow
+            .texture    // light shadow texture buffer
             .Alloc(GL_DEPTH_COMPONENT32F, depth_map_size)
             .Filter(gpu::TextureMinFilter::Near, gpu::TextureMagFilter::Near)
             .Wrap(gpu::TextureWrap::ToBorder, gpu::TextureWrap::ToBorder)
             .Border(1.0f, 1.0f, 1.0f, 1.0f);
 
-        m_sun
-            .depth_frame    // light shadow frame buffer
-            .Attach(GL_DEPTH_ATTACHMENT, 0, m_sun.depth_texture)
+        m_sun.shadow
+            .frame    // light shadow frame buffer
+            .Attach(GL_DEPTH_ATTACHMENT, 0, m_sun.shadow.texture)
             .DrawBuffer(GL_NONE)
             .ReadBuffer(GL_NONE);
 
-        debug::Require(m_sun.depth_frame.IsValid(GL_FRAMEBUFFER), "Shadow framebuffer is not valid");
+        debug::Require(m_sun.shadow.frame.IsValid(GL_FRAMEBUFFER), "Shadow framebuffer is not valid");
 
         using owlet::utils::ReadFile;
         using std::filesystem::current_path;
 
-        m_sun.shader
+        m_sun.shadow.shader
             .vertex    //
             .Sources({ReadFile(current_path() / "glsl/depth_map.vert")})
             .RequireCompile();
-        m_sun.shader
+        m_sun.shadow.shader
             .fragment    //
             .Sources({ReadFile(current_path() / "glsl/depth_map.frag")})
             .RequireCompile();
 
-        m_sun.shader
-            .program    //
-            .Attach(m_sun.shader.vertex)
-            .Attach(m_sun.shader.fragment)
-            .RequireLink();
+        m_sun.shadow.shader.Apply("Sun shader");
 
-        m_sun.shader
+        m_sun.shadow.shader
             .material    //
-            .Refresh()
             .Track("u_mvp.model")
             .Track("u_mvp.view")
             .Track("u_mvp.projection");
@@ -360,82 +345,52 @@ void ShadowScene::Load() {
 
     m_state.Enable({GL_DEPTH_TEST, GL_CULL_FACE});
 
-    // point light intialization
+    // Lamp light intialization
     {
-        auto& light = m_point_light;
+        auto& self = m_lamp;
 
-        light.depth_map.Alloc(GL_DEPTH_COMPONENT32F, 1000)
+        self.shadow.texture.Alloc(GL_DEPTH_COMPONENT32F, 1000)
             .Wrap(gpu::TextureWrap::ToBorder, gpu::TextureWrap::ToBorder, gpu::TextureWrap::ToBorder)
             .Filter(gpu::TextureMinFilter::Near2, gpu::TextureMagFilter::Near)
             .Border(0.0f, 0.0f, 0.0f, 1.0f);
 
-        light
-            .depth_frame    //
-            .Attach(GL_DEPTH_ATTACHMENT, 0, light.depth_map)
+        self.shadow
+            .frame    //
+            .Attach(GL_DEPTH_ATTACHMENT, 0, self.shadow.texture)
             .DrawBuffer(GL_NONE)
             .ReadBuffer(GL_NONE);
 
-        debug::Require(light.depth_frame.IsValid(GL_FRAMEBUFFER), "Point light with cubemap bounded");
+        debug::Require(self.shadow.frame.IsValid(GL_FRAMEBUFFER), "Point light with cubemap bounded");
 
         {
             using owlet::utils::ReadFile;
             using std::filesystem::current_path;
 
-            light.shader
+            self.shadow.shader
                 .vertex    //
                 .Sources({ReadFile(current_path() / "glsl" / "point_light.vert")})
                 .RequireCompile();
-            light.shader
+            self.shadow.shader
                 .geometry    //
                 .Sources({ReadFile(current_path() / "glsl" / "point_light.geom")})
                 .RequireCompile();
-            light.shader
+            self.shadow.shader
                 .fragment    //
                 .Sources({ReadFile(current_path() / "glsl" / "point_light.frag")})
                 .RequireCompile();
         }
 
-        light.shader
-            .program    //
-            .Attach(light.shader.vertex)
-            .Attach(light.shader.fragment)
-            .Attach(light.shader.geometry)
-            .RequireLink();
+        self.shadow.shader.Apply("Lamp shader", true);
 
-        light.shader
+        self.shadow.shader
             .material    //
-            .Refresh()
             .Track("u_light_position")
             .Track("u_far_plane");
     }
 
-    // screen
+    // Screen rect initialization
     {
         auto& self = m_screen;
-
-        self.frame    //
-            .Attach(GL_COLOR_ATTACHMENT0, 0, self.light_buffer)
-            .Attach(GL_COLOR_ATTACHMENT1, 0, self.brightness_buffer)
-            .Attach(GL_DEPTH_ATTACHMENT, self.depth_buffer)
-            .DrawBuffers({GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1});
-
-        std::tuple<int32, int32> window_size = {int32(1920 * 1.5), int32(1080 * 1.5)};
-
-        self.light_buffer    //
-            .Alloc(GL_RGBA32F, window_size, 4)
-            .Filter(gpu::TextureMinFilter::Linear2, gpu::TextureMagFilter::Near)
-            .Wrap(gpu::TextureWrap::ToEdge, gpu::TextureWrap::ToEdge);
-
-        self.brightness_buffer    //
-            .Alloc(GL_RGB32F, window_size)
-            .Filter(gpu::TextureMinFilter::Linear2, gpu::TextureMagFilter::Linear)
-            .Wrap(gpu::TextureWrap::ToEdge, gpu::TextureWrap::ToEdge);
-
-        self.depth_buffer    //
-            .Alloc(GL_DEPTH_COMPONENT16, window_size);
-
-        debug::Require(self.frame.IsValid(GL_FRAMEBUFFER),    //
-                       "Off-screen framebuffer should be valid");
 
         auto rect = d3::Quad();
 
@@ -471,29 +426,83 @@ void ShadowScene::Load() {
             .AttachIndex(self.ibuf.As<gpu::IndexBuffer>());
     }
 
-    // post processing
+    auto window_size = std::make_tuple<usize, usize>(usize(1920 * 1.2), usize(1080 * 1.2));
+    // GBuffer initialization
     {
-        auto& self = m_accumulator_shader;
+        auto& self = m_gbuffer;
 
-        using owlet::utils::ReadFile;
-        using std::filesystem::current_path;
+        self.frame.Attach(GL_COLOR_ATTACHMENT0, 0, self.positions)
+            .Attach(GL_COLOR_ATTACHMENT1, 0, self.normals)
+            .Attach(GL_COLOR_ATTACHMENT2, 0, self.albedos)
+            .Attach(GL_DEPTH_ATTACHMENT, self.depth)
+            .DrawBuffers({GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1, GL_COLOR_ATTACHMENT2});
 
-        self.vertex    //
-            .Sources({ReadFile(current_path() / "glsl" / "simple.vert")})
-            .RequireCompile("Accumulator vertex");
-        self.fragment    //
-            .Sources({ReadFile(current_path() / "glsl" / "accumulator.frag")})
-            .RequireCompile("Accumulator fragment");
+        self.positions.Alloc(GL_RGB32F, window_size)
+            .Filter(gpu::TextureMinFilter::Near, gpu::TextureMagFilter::Near)
+            .Wrap(gpu::TextureWrap::ToEdge, gpu::TextureWrap::ToEdge);
 
-        self.program    //
-            .Attach(self.vertex)
-            .Attach(self.fragment)
-            .RequireLink("Post procession accumulator");
+        self.normals.Alloc(GL_RGB32F, window_size)
+            .Filter(gpu::TextureMinFilter::Near, gpu::TextureMagFilter::Near)
+            .Wrap(gpu::TextureWrap::ToEdge, gpu::TextureWrap::ToEdge);
 
-        self.material.Refresh();
+        self.albedos.Alloc(GL_RGBA16F, window_size)
+            .Filter(gpu::TextureMinFilter::Near, gpu::TextureMagFilter::Near)
+            .Wrap(gpu::TextureWrap::ToEdge, gpu::TextureWrap::ToEdge);
+
+        self.depth.Alloc(GL_DEPTH_COMPONENT24, window_size);
+
+        debug::Require(self.frame.IsValid(GL_FRAMEBUFFER), "GBuffer frame should be valid");
+
+        {
+            using owlet::utils::ReadFile;
+            using std::filesystem::current_path;
+
+            self.shader
+                .vertex    //
+                .Sources({ReadFile(current_path() / "glsl" / "shading" / "geometry.vert")})
+                .RequireCompile("Geometry pass vertex shader");
+            self.shader
+                .fragment    //
+                .Sources({ReadFile(current_path() / "glsl" / "shading" / "geometry.frag")})
+                .RequireCompile("Geometry pass fragment shader");
+
+            self.shader.Apply("Geometry pass shader");
+        }
     }
 
-    // Bloom effect init
+    // LBuffer initialization
+    {
+        auto& self = m_lbuffer;
+
+        self.frame.Attach(GL_COLOR_ATTACHMENT0, 0, self.light)
+            .Attach(GL_COLOR_ATTACHMENT1, 0, self.brightness)
+            .DrawBuffers({GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1});
+
+        self.light.Alloc(GL_RGB32F, window_size)
+            .Filter(gpu::TextureMinFilter::Near, gpu::TextureMagFilter::Near)
+            .Wrap(gpu::TextureWrap::ToEdge, gpu::TextureWrap::ToEdge);
+        self.brightness.Alloc(GL_RGB16F, window_size)
+            .Filter(gpu::TextureMinFilter::Near, gpu::TextureMagFilter::Near)
+            .Wrap(gpu::TextureWrap::ToEdge, gpu::TextureWrap::ToEdge);
+
+        {
+            using owlet::utils::ReadFile;
+            using std::filesystem::current_path;
+
+            self.shader
+                .vertex    //
+                .Sources({ReadFile(current_path() / "glsl" / "shading" / "lighting.vert")})
+                .RequireCompile("Lighting pass vertex shader");
+            self.shader
+                .fragment    //
+                .Sources({ReadFile(current_path() / "glsl" / "shading" / "lighting.frag")})
+                .RequireCompile("Lighting pass fragment shader");
+
+            self.shader.Apply("Lighting pass shader");
+        }
+    }
+
+    // Bloom effect initialization
     {
         auto& self = m_blur;
 
@@ -502,7 +511,7 @@ void ShadowScene::Load() {
 
         self.frame.DrawBuffer(GL_COLOR_ATTACHMENT0);
 
-        auto [width, height] = m_screen.brightness_buffer.Size();
+        auto [width, height] = m_lbuffer.brightness.Size();
         self.ping    //
             .Alloc(GL_RGB32F, {width / 20, height / 20})
             .Filter(gpu::TextureMinFilter::Linear, gpu::TextureMagFilter::Linear)
@@ -518,7 +527,7 @@ void ShadowScene::Load() {
             using utils::ReadFile;
             self.shader
                 .vertex    //
-                .Sources({ReadFile(current_path() / "glsl" / "simple.vert")})
+                .Sources({ReadFile(current_path() / "glsl" / "blur" / "gauss.vert")})
                 .RequireCompile("Bloom vertex");
             self.shader
                 .fragment    //
@@ -528,6 +537,25 @@ void ShadowScene::Load() {
             self.shader.Apply("Bloom shader");
         }
     }
+
+    // Accumulator initialization
+    {
+        auto& self = m_accumulator;
+
+        using owlet::utils::ReadFile;
+        using std::filesystem::current_path;
+
+        self.shader
+            .vertex    //
+            .Sources({ReadFile(current_path() / "glsl" / "shading" / "accumulator.vert")})
+            .RequireCompile("Accumulator vertex");
+        self.shader
+            .fragment    //
+            .Sources({ReadFile(current_path() / "glsl" / "shading" / "accumulator.frag")})
+            .RequireCompile("Accumulator fragment");
+
+        self.shader.Apply("Post procession accumulator");
+    }
 }
 
 void ShadowScene::Unload() {}
@@ -535,119 +563,168 @@ void ShadowScene::Unload() {}
 void ShadowScene::Update(float dt) {
     auto [window_width, window_height] = App::Instance()->MainWindow().Size();
 
-    m_player.camera.Commit(dt);
+    m_main_camera.Commit(dt);
 
     auto draw = [&](gpu::Material& mat) {
-        mat.UpdateUniform("u_mvp.model", m_cube.transform.Matrix(m_settings));
-
+        mat    //
+            .UpdateUniform("u_mvp.model", m_cube.transform.Matrix(m_settings))
+            .UpdateUniform("u_material.is_active", 0);
         m_cube.self.Bind();
         m_cube.self.GL()->DrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(m_cube.cnt));
         m_cube.self.Unbind();
 
-        mat.UpdateUniform("u_mvp.model", m_plane.transform.Matrix(m_settings));
-
+        mat    //
+            .UpdateUniform("u_mvp.model", m_plane.transform.Matrix(m_settings))
+            .UpdateUniform("u_material.is_active", 1);
         m_plane.self.Bind();
         m_plane.self.GL()->DrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(m_plane.cnt));
         m_plane.self.Unbind();
     };
 
     // point light depth map
-    if (not m_point_light.calculated) {
-        auto& light = m_point_light;
+    if (not m_lamp.shadow.calculated) {
+        auto& self = m_lamp;
+        auto& program = self.shadow.shader.program;
+        auto& material = self.shadow.shader.material;
 
-        light.shader.program.Use();
-        auto size = static_cast<GLsizei>(m_point_light.depth_map.Size());
-        light.shader.program.GL()->Viewport(0, 0, size, size);
+        program.Use();
+        auto size = static_cast<GLsizei>(self.shadow.texture.Size());
+        program.GL()->Viewport(0, 0, size, size);
 
-        light.depth_frame.Bind(nullptr, GL_FRAMEBUFFER);
-        light.shader.program.GL()->Clear(GL_DEPTH_BUFFER_BIT);
+        self.shadow.frame.Bind(nullptr, GL_FRAMEBUFFER);
+        program.GL()->Clear(GL_DEPTH_BUFFER_BIT);
 
-        for (usize i = 0; i < light.views.size(); i++) {
+        for (usize i = 0; i < self.views.size(); i++) {
             // UniformLocation in material cannot locate arrays yet
-            auto location = light.shader.program.UniformLocation(fmt::format("u_shadow_matrices[{}]", i));
-            light.shader.program.UpdateUniform(location, false, light.views[i].ViewProjectionMatrix());
+            auto location = program.UniformLocation(fmt::format("u_shadow_matrices[{}]", i));
+            program.UpdateUniform(location, false, self.views[i].ViewProjectionMatrix());
         }
-        light.shader
-            .material    //
+
+        material    //
             .UpdateUniform("u_light_position", point_light.position)
-            .UpdateUniform("u_far_plane", point_light.far_plane)
-            .UpdateUniform("u_mvp.view", light.views[0].ViewMatrix())
-            .UpdateUniform("u_mvp.projection", light.views[0].ProjectionMatrix());
+            .UpdateUniform("u_far_plane", point_light.far_plane);
 
         m_state.Begin(nullptr);
         m_state.GL()->CullFace(GL_FRONT);
-        draw(light.shader.material);
+        draw(material);
         m_state.GL()->CullFace(GL_BACK);
         m_state.End();
 
-        light.depth_frame.Unbind();
-
-        light.calculated = true;
+        self.shadow.frame.Unbind();
+        self.shadow.calculated = true;
     }
 
     // directional light depth map
-    if (not m_sun.calculated) {
-        m_sun.shader.program.Use();
-        auto [width, height] = m_sun.depth_texture.Size();
-        m_sun.shader.program.GL()->Viewport(0, 0, static_cast<GLsizei>(width), static_cast<GLsizei>(height));
+    if (not m_sun.shadow.calculated) {
+        auto& self = m_sun;
+        auto& prog = self.shadow.shader.program;
+        auto& mat = self.shadow.shader.material;
 
-        m_sun.depth_frame.Bind(nullptr, GL_FRAMEBUFFER);
-        m_sun.shader.program.GL()->Clear(GL_DEPTH_BUFFER_BIT);
+        prog.Use();
+        auto [width, height] = self.shadow.texture.Size();
+        prog.GL()->Viewport(0, 0, static_cast<GLsizei>(width), static_cast<GLsizei>(height));
 
-        m_sun.shader.material.UpdateUniform("u_mvp.view", m_sun.camera.ViewMatrix());
-        m_sun.shader.material.UpdateUniform("u_mvp.projection", m_sun.camera.ProjectionMatrix());
+        self.shadow.frame.Bind(nullptr, GL_FRAMEBUFFER);
+        prog.GL()->Clear(GL_DEPTH_BUFFER_BIT);
+
+        mat.UpdateUniform("u_mvp.view", self.camera.ViewMatrix());
+        mat.UpdateUniform("u_mvp.projection", self.camera.ProjectionMatrix());
 
         m_state.Begin(nullptr);
         m_state.GL()->CullFace(GL_FRONT);
-        draw(m_sun.shader.material);
+        draw(mat);
         m_state.GL()->CullFace(GL_BACK);
         m_state.End();
 
-        m_sun.depth_frame.Unbind();
-        m_sun.calculated = true;
+        self.shadow.frame.Unbind();
+        self.shadow.calculated = true;
     }
 
-    // off-screen render
+    // Deffered shading geometry pass
     {
-        auto& self = m_player;
-        auto& prog = m_player.shader.program;
-        auto [width, height] = m_screen.light_buffer.Size();
+        auto& self = m_gbuffer;
+        auto& frame = self.frame;
+        auto& program = self.shader.program;
+        auto& material = self.shader.material;
+        auto* gl = program.GL();
+        auto size = self.positions.Size();
 
-        prog.Use();
-        m_screen.frame.Bind(nullptr, GL_FRAMEBUFFER);
+        program.Use();
+        gl->Viewport(0, 0,                                       //
+                     static_cast<GLsizei>(std::get<0>(size)),    //
+                     static_cast<GLsizei>(std::get<1>(size)));
+        frame.Bind(nullptr, GL_FRAMEBUFFER);
+        gl->Clear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-        prog.GL()->Viewport(0, 0, static_cast<GLsizei>(width), static_cast<GLsizei>(height));
-        prog.GL()->Clear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        material    //
+            .UpdateUniform("u_mvp.view", m_main_camera.GetCamera().ViewMatrix())
+            .UpdateUniform("u_mvp.projection", m_main_camera.GetCamera().ProjectionMatrix())
+            .UpdateSampler("u_material.diffuse_map", 0)
+            .UpdateSampler("u_material.normal_map", 1)
+            .UpdateSampler("u_material.displacement_map", 2)
+            .UpdateUniform("u_material.max_height", 0.01f)
+            .UpdateUniform("u_camera.position", m_main_camera.GetTransform().position);
 
-        auto& mat = self.shader.material;
-
-        mat    //
-            .UpdateUniform("u_mvp.view", m_player.camera.GetCamera().ViewMatrix())
-            .UpdateUniform("u_mvp.projection", m_player.camera.GetCamera().ProjectionMatrix())
-            .UpdateSampler("u_directional_light.depth_map", 0)
-            .UpdateUniform("u_directional_light.space", m_sun.camera.ViewProjectionMatrix())
-            .UpdateUniform("u_directional_light.direction", m_sun.camera.position - m_sun.camera.target)
-            .UpdateUniform("u_camera.position", m_player.camera.GetTransform().position)
-
-            .UpdateSamplerCube("u_point_light.depth_map", 1)
-            .UpdateUniform("u_point_light.position", point_light.position)
-            .UpdateUniform("u_point_light.far_plane", 10.0f)
-            .UpdateSampler("u_material.normal_map", 2)
-            .UpdateSampler("u_material.displacement_map", 3)
-            .UpdateUniform("u_brightness_border", 100.0f);
-
-        m_sun.depth_texture.AttachUniform(0);
-        m_point_light.depth_map.AttachUniform(1);
-        m_plane.normal_map.AttachUniform(2);
-        m_plane.displacement_map.AttachUniform(3);
+        m_brick.diffuse_map.AttachUniform(0);
+        m_brick.normal_map.AttachUniform(1);
+        m_brick.displacement_map.AttachUniform(2);
 
         m_state.Begin(nullptr);
-        draw(mat);
+        draw(material);
         m_state.End();
 
-        m_screen.frame.Unbind();
+        frame.Unbind();
+    }
 
-        m_screen.light_buffer.Bake();
+    // Deffered shading lighting pass
+    {
+        auto& self = m_lbuffer;
+        auto& frame = self.frame;
+        auto& program = self.shader.program;
+        auto& material = self.shader.material;
+        auto* gl = program.GL();
+        auto size = self.light.Size();
+
+        program.Use();
+        gl->Viewport(0, 0,                                       //
+                     static_cast<GLsizei>(std::get<0>(size)),    //
+                     static_cast<GLsizei>(std::get<1>(size)));
+        frame.Bind(nullptr, GL_FRAMEBUFFER);
+        gl->Clear(GL_COLOR_BUFFER_BIT);
+
+        material    //
+            .UpdateSampler("u_gbuffer.position", 0)
+            .UpdateSampler("u_gbuffer.normal", 1)
+            .UpdateSampler("u_gbuffer.albedo", 2)
+
+            .UpdateSampler("u_sun.depth_map", 3)
+            .UpdateUniform("u_sun.direction", m_sun.camera.position - m_sun.camera.target)
+            .UpdateUniform("u_sun.space", m_sun.camera.ViewProjectionMatrix())
+            .UpdateUniform("u_sun.far_plane", m_sun.camera.clip.y)
+
+            .UpdateSamplerCube("u_lamp.depth_map", 4)
+            .UpdateUniform("u_lamp.position", point_light.position)
+            .UpdateUniform("u_lamp.far_plane", point_light.far_plane)
+
+            .UpdateUniform("u_camera.position", m_main_camera.GetTransform().position)
+
+            .UpdateUniform("u_brightness_border", 100.0f);
+
+        m_gbuffer.positions.AttachUniform(0);
+        m_gbuffer.normals.AttachUniform(1);
+        m_gbuffer.albedos.AttachUniform(2);
+
+        m_sun.shadow.texture.AttachUniform(3);
+        m_lamp.shadow.texture.AttachUniform(4);
+
+        m_screen.rect.Bind();
+        gl->DrawElements(GL_TRIANGLES,                                         //
+                         static_cast<GLsizei>(m_screen.ibuf.Size<int32>()),    //
+                         GL_UNSIGNED_INT,                                      //
+                         nullptr);
+        m_screen.rect.Unbind();
+
+        frame.Unbind();
     }
 
     const int32 bloom_count = 4;
@@ -669,7 +746,7 @@ void ShadowScene::Update(float dt) {
             prog.GL()->Clear(GL_COLOR_BUFFER_BIT);
 
             if (i == 0) {
-                m_screen.brightness_buffer.AttachUniform(0);
+                m_lbuffer.brightness.AttachUniform(0);
             } else {
                 ping_pong[(i + 1) % 2]->AttachUniform(0);
             }
@@ -689,7 +766,7 @@ void ShadowScene::Update(float dt) {
 
     // Post-process accumulator
     {
-        auto& self = m_accumulator_shader;
+        auto& self = m_accumulator.shader;
         auto& prog = self.program;
 
         prog.Use();
@@ -700,7 +777,7 @@ void ShadowScene::Update(float dt) {
             .UpdateSampler("u_channels.color", 0)
             .UpdateSampler("u_channels.brightness", 1);
 
-        m_screen.light_buffer.AttachUniform(0);
+        m_lbuffer.light.AttachUniform(0);
         ping_pong[(bloom_count - 1) % 2]->AttachUniform(1);
 
         // draw rect
@@ -716,11 +793,11 @@ void ShadowScene::Update(float dt) {
 void ShadowScene::OnCursorPositionChanged(float dx, float dy) {
     auto [width, height] = App::Instance()->MainWindow().Size();
 
-    m_player.camera.ObserveMouseMovement(dx, dy, width, height);
+    m_main_camera.ObserveMouseMovement(dx, dy, width, height);
 }
 
 void ShadowScene::OnInput(int32 key_code, int32 scan_code, int32 action, int32 mode) {
-    m_player.camera.ObserveKeyEvents(key_code, scan_code, action, mode);
+    m_main_camera.ObserveKeyEvents(key_code, scan_code, action, mode);
 
     if (key_code == GLFW_KEY_ESCAPE) {
         App::Instance()->MainWindow().SetShouldClose(true);

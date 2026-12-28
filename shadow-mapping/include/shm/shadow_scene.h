@@ -20,8 +20,6 @@
 #include <owlet/gl/vertex_array.h>
 #include <owlet/objects/camera.h>
 
-#include <owlet/light/phong/core.h>
-
 namespace shm {
 
 using owlet::int32;
@@ -30,13 +28,16 @@ using owlet::usize;
 namespace gpu = owlet::gl;
 namespace d3 = owlet::d3;
 
+struct TextureMaterial {
+    gpu::Texture2D diffuse_map;
+    gpu::Texture2D normal_map;
+    gpu::Texture2D displacement_map;
+};
+
 struct Geometry {
     gpu::VertexArray self;
     gpu::Buffer vbuffer;
     d3::Transform transform;
-
-    gpu::Texture2D normal_map;
-    gpu::Texture2D displacement_map;
 
     usize cnt = 0;
 };
@@ -91,41 +92,46 @@ struct Shader {
     }
 };
 
+template <typename TextureType>
+struct ShadowMap {
+    gpu::FrameBuffer frame;
+    TextureType texture;
+
+    Shader shader;
+    bool calculated = false;
+};
+
 struct DirectionalLight {
     d3::OrthogonalCamera camera;
 
-    gpu::FrameBuffer depth_frame;
-    gpu::Texture2D depth_texture;
-
-    Shader shader;
-    bool calculated;
+    ShadowMap<gpu::Texture2D> shadow;
 };
 
 struct PointLight {
     std::array<d3::Camera, 6> views;
-    gpu::FrameBuffer depth_frame;
-    gpu::CubeMap depth_map;
 
-    Shader shader;
-    bool calculated;
+    ShadowMap<gpu::CubeMap> shadow;
 };
 
-struct Player {
-    owlet::objects::Camera camera;
-
-    Shader shader;
-};
-
-struct Screen {
+struct GBuffer {
     gpu::FrameBuffer frame;
 
-    gpu::Texture2D light_buffer;
-    gpu::Texture2D brightness_buffer;
-    gpu::RenderBuffer depth_buffer;
+    gpu::Texture2D positions;
+    gpu::Texture2D normals;
+    gpu::Texture2D albedos;
 
-    gpu::VertexArray rect;
-    gpu::Buffer vbuf;
-    gpu::Buffer ibuf;
+    gpu::RenderBuffer depth;
+
+    Shader shader;
+};
+
+struct LBuffer {
+    gpu::FrameBuffer frame;
+
+    gpu::Texture2D light;
+    gpu::Texture2D brightness;
+
+    Shader shader;
 };
 
 struct Blur {
@@ -134,6 +140,16 @@ struct Blur {
     gpu::Texture2D pong;
 
     Shader shader;
+};
+
+struct Accumulator {
+    Shader shader;
+};
+
+struct Screen {
+    gpu::VertexArray rect;
+    gpu::Buffer vbuf;
+    gpu::Buffer ibuf;
 };
 
 struct ShadowScene : owlet::engine::Scene {
@@ -151,18 +167,23 @@ struct ShadowScene : owlet::engine::Scene {
   protected:
     d3::SpaceSettings m_settings;
 
+    TextureMaterial m_brick;
+
     Geometry m_cube;
     Geometry m_plane;
 
     gpu::State m_state;
 
     DirectionalLight m_sun;
-    PointLight m_point_light;
+    PointLight m_lamp;
 
-    Player m_player;
+    owlet::objects::Camera m_main_camera;
 
     Screen m_screen;
-    Shader m_accumulator_shader;
+
+    GBuffer m_gbuffer;
+    LBuffer m_lbuffer;
     Blur m_blur;
+    Accumulator m_accumulator;
 };
 }    // namespace shm

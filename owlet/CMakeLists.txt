@@ -48,8 +48,7 @@ set(p_core
     gl/layout.cpp
     gl/shader.cpp
     gl/program.cpp
-
-    gl/targets/buffer_target.cpp
+    
     gl/targets/uniform_buffer.cpp
     
     gl/utils/material.cpp

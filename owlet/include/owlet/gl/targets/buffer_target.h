@@ -55,8 +55,4 @@ struct BufferTarget {
     Buffer* m_buffer;
 };
 
-extern template BufferTarget<VertexBuffer>;
-extern template BufferTarget<IndexBuffer>;
-extern template BufferTarget<UniformBuffer>;
-
 }    // namespace owlet::gl
