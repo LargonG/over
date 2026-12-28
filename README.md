@@ -16,18 +16,17 @@ Rendering 'engine', OOP wrapper over multi-context OpenGL DSA model.
 
 ### Shadow mapping
 
-Depth-based shadow mapping. 
-- Directional light
-- Point light (cubemap)
-- Forward rendering
+Depth-based shadow mapping of:
+- Directional light (via texture 2D)
+- Point light (via cube map)
 
 And other:
+- Deffered shading
 - Normal mapping
 - Parallax mapping
 - Bloom effect
 
-<img width="1782" height="948" alt="изображение" src="https://github.com/user-attachments/assets/1fc7d4b2-24aa-4f69-9dd0-60d580eccc43" />
-
+<img width="1161" height="899" alt="image" src="https://github.com/user-attachments/assets/46c947bb-2937-468b-a80e-2c6576ee1c36" />
 
 ## Over core/engine
 _`C++17`, `OpenGL 3.0`, `glad`_
@@ -42,7 +41,7 @@ _For more information see [`atmosphere`](atmosphere)_
 
 [Atmosphere scattering algorithm from gpu gems 2](https://developer.nvidia.com/gpugems/gpugems2/part-ii-shading-lighting-and-shadows/chapter-16-accurate-atmospheric-scattering)
 
-<img width="2523" height="1714" alt="изображение" src="https://github.com/user-attachments/assets/f7a88ff3-5549-495b-96e4-49318a925d9c" />
+<img width="2523" height="1714" alt="image" src="https://github.com/user-attachments/assets/f7a88ff3-5549-495b-96e4-49318a925d9c" />
 
 ### Features
 
