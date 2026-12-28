@@ -80,12 +80,12 @@ void main() {
     vec3 normal = float(u_material.is_active != 0) * (texture(u_material.normal_map, uv).rgb * 2.0 - 1.0)
                 + float(u_material.is_active == 0) * vec3(0.0, 0.0, 1.0);
     vec3 color = float(u_material.is_active != 0) * texture(u_material.diffuse_map, uv).rgb
-               + float( u_material.is_active == 0) * vec3(0.8, 0.7, 0.4);
+               + float(u_material.is_active == 0) * vec3(0.8, 0.7, 0.4);
     float specular_intensity = 64.0;
 
     // o_position = fs_in.position; backup
     o_position = fs_in.position + fs_in.tbn * vec3(offset, 0.0);
-    o_normal = fs_in.tbn * normal;
+    o_normal = normalize(fs_in.tbn * normal);
     o_albedo.rgb = color;
     o_albedo.a = specular_intensity;
 }

@@ -10,6 +10,7 @@ uniform struct GBuffer {
 
 uniform struct DirectionalLight {
     sampler2D depth_map;
+    vec3 light;
     vec3 direction;
     mat4 space;
     float far_plane;
@@ -17,6 +18,7 @@ uniform struct DirectionalLight {
 
 uniform struct PointLight {
     samplerCube depth_map;
+    vec3 light;
     vec3 position;
     float far_plane;
 } u_lamp;
@@ -122,12 +124,9 @@ layout(location = 1) out vec3 o_bright;
 
 void main() {
     vec3 position = texture(u_gbuffer.position, fs_in.uv).rgb;
-    vec3 normal = normalize(texture(u_gbuffer.normal, fs_in.uv).rgb);
+    vec3 normal = texture(u_gbuffer.normal, fs_in.uv).rgb;
     vec3 color = texture(u_gbuffer.albedo, fs_in.uv).rgb;
     float specular_intensity = texture(u_gbuffer.albedo, fs_in.uv).a;
-
-    vec3 sun_light = vec3(100.0);
-    vec3 lamp_light = vec3(20.0);
 
     vec3 sun_direction = normalize(u_sun.direction);
     vec3 lamp_ray = u_lamp.position - position;
@@ -143,8 +142,8 @@ void main() {
     );
 
     vec3 result_light =
-    calc_blin_phong(camera_direction, sun_direction, normal, sun_light, sun_shadow, specular_intensity) +
-    calc_blin_phong(camera_direction, lamp_direction, normal, lamp_light, lamp_shadow, specular_intensity);
+    calc_blin_phong(camera_direction, sun_direction, normal, u_sun.light, sun_shadow, specular_intensity) +
+    calc_blin_phong(camera_direction, lamp_direction, normal, u_lamp.light, lamp_shadow, specular_intensity);
 
     vec3 hdr_color = result_light * color;
 

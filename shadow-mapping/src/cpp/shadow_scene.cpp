@@ -426,7 +426,7 @@ void ShadowScene::Load() {
             .AttachIndex(self.ibuf.As<gpu::IndexBuffer>());
     }
 
-    auto window_size = std::make_tuple<usize, usize>(usize(1920 * 1.2), usize(1080 * 1.2));
+    auto window_size = std::make_tuple<usize, usize>(usize(1920 * 1.5), usize(1080 * 1.5));
     // GBuffer initialization
     {
         auto& self = m_gbuffer;
@@ -478,8 +478,8 @@ void ShadowScene::Load() {
             .Attach(GL_COLOR_ATTACHMENT1, 0, self.brightness)
             .DrawBuffers({GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1});
 
-        self.light.Alloc(GL_RGB32F, window_size)
-            .Filter(gpu::TextureMinFilter::Near, gpu::TextureMagFilter::Near)
+        self.light.Alloc(GL_RGB32F, window_size, 3)
+            .Filter(gpu::TextureMinFilter::Linear2, gpu::TextureMagFilter::Linear)
             .Wrap(gpu::TextureWrap::ToEdge, gpu::TextureWrap::ToEdge);
         self.brightness.Alloc(GL_RGB16F, window_size)
             .Filter(gpu::TextureMinFilter::Near, gpu::TextureMagFilter::Near)
@@ -512,13 +512,16 @@ void ShadowScene::Load() {
         self.frame.DrawBuffer(GL_COLOR_ATTACHMENT0);
 
         auto [width, height] = m_lbuffer.brightness.Size();
+        const float coefficient = 0.2f;
+        width = usize(width * coefficient);
+        height = usize(height * coefficient);
         self.ping    //
-            .Alloc(GL_RGB32F, {width / 20, height / 20})
+            .Alloc(GL_RGB32F, {width, height})
             .Filter(gpu::TextureMinFilter::Linear, gpu::TextureMagFilter::Linear)
             .Wrap(gpu::TextureWrap::ToEdge, gpu::TextureWrap::ToEdge);
 
         self.pong    //
-            .Alloc(GL_RGB32F, self.ping.Size())
+            .Alloc(GL_RGB32F, {width, height})
             .Filter(gpu::TextureMinFilter::Linear, gpu::TextureMagFilter::Linear)
             .Wrap(gpu::TextureWrap::ToEdge, gpu::TextureWrap::ToEdge);
 
@@ -662,7 +665,7 @@ void ShadowScene::Update(float dt) {
             .UpdateSampler("u_material.diffuse_map", 0)
             .UpdateSampler("u_material.normal_map", 1)
             .UpdateSampler("u_material.displacement_map", 2)
-            .UpdateUniform("u_material.max_height", 0.01f)
+            .UpdateUniform("u_material.max_height", 0.005f)
             .UpdateUniform("u_camera.position", m_main_camera.GetTransform().position);
 
         m_brick.diffuse_map.AttachUniform(0);
@@ -698,11 +701,13 @@ void ShadowScene::Update(float dt) {
             .UpdateSampler("u_gbuffer.albedo", 2)
 
             .UpdateSampler("u_sun.depth_map", 3)
+            .UpdateUniform("u_sun.light", glm::vec3(1.1, 1.01, 1.0) * 100.0f)
             .UpdateUniform("u_sun.direction", m_sun.camera.position - m_sun.camera.target)
             .UpdateUniform("u_sun.space", m_sun.camera.ViewProjectionMatrix())
             .UpdateUniform("u_sun.far_plane", m_sun.camera.clip.y)
 
             .UpdateSamplerCube("u_lamp.depth_map", 4)
+            .UpdateUniform("u_lamp.light", glm::vec3(0.0, 0.2, 1.0) * 20.0f)
             .UpdateUniform("u_lamp.position", point_light.position)
             .UpdateUniform("u_lamp.far_plane", point_light.far_plane)
 
@@ -725,6 +730,8 @@ void ShadowScene::Update(float dt) {
         m_screen.rect.Unbind();
 
         frame.Unbind();
+
+        m_lbuffer.light.Bake();
     }
 
     const int32 bloom_count = 4;
