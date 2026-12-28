@@ -21,7 +21,7 @@ Depth-based shadow mapping of:
 - Point light (via cube map)
 
 And other:
-- Deffered shading
+- Deferred shading
 - Normal mapping
 - Parallax mapping
 - Bloom effect
