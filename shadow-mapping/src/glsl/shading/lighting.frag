@@ -6,6 +6,7 @@ uniform struct GBuffer {
     sampler2D position;
     sampler2D normal;
     sampler2D albedo;
+    sampler2D ssao;
 } u_gbuffer;
 
 uniform struct DirectionalLight {
@@ -41,20 +42,29 @@ vec3 calc_specular(vec3 camera_direction, vec3 light_direction, vec3 normal, vec
     return specular * light;
 }
 
-vec3 calc_blin_phong(vec3 camera_direction, vec3 light_direction, vec3 normal, vec3 light, float shadow, float specular_intensity) {
-    vec3 ambient_light = 0.15 * light;
+vec3 calc_blin_phong(
+    vec3 camera_direction,
+    vec3 light_direction,
+    vec3 normal,
+    vec3 light,
+    float shadow,
+    float specular_intensity,
+    float ambient_occlusion
+) {
+    vec3 ambient_light = 0.15 * (1.0 - ambient_occlusion) * light;
     vec3 diffuse_light = calc_diffuse(light_direction, normal, light);
     vec3 specular_light = calc_specular(camera_direction, light_direction, normal, light, specular_intensity);
 
     return ambient_light + (1.0 - shadow) * (diffuse_light + specular_light);
 }
 
-float calculate_directional_light_shadow(
+float calc_sun_shadow(
     sampler2D depth_map,
     vec3 position,
     vec3 camera_ray,
     mat4 space,
     float far_plane) {
+        // todo bugfix: rewrite
     vec4 light_space_position = space * vec4(position, 1.0);
 
     vec3 projection_position = light_space_position.xyz / light_space_position.w;
@@ -67,13 +77,13 @@ float calculate_directional_light_shadow(
     int k = 10;
     float delta = 2.0 * PI / k;
     float view_distance = length(camera_ray);
-    float offset_radius = (1.0 + view_distance / far_plane) / 0.75;
+
     for (int i = 0; i < k; i++) {
         float angle = delta * i;
         vec2 offset = vec2(
             cos(angle),
             sin(angle)
-        ) * texel_size * offset_radius;
+        ) * texel_size;
         float depth = texture(depth_map, projection_position.xy + offset).r;
         shadow += actual_depth < 1.0 && actual_depth > depth ? 1.0 : 0.0;
     }
@@ -83,7 +93,7 @@ float calculate_directional_light_shadow(
     return clamp(shadow, 0.0, 0.99);
 }
 
-float calculate_point_light_shadow(
+float calc_lamp_shadow(
     samplerCube depth_map,
     vec3 position,
     vec3 camera_ray,
@@ -127,6 +137,7 @@ void main() {
     vec3 normal = texture(u_gbuffer.normal, fs_in.uv).rgb;
     vec3 color = texture(u_gbuffer.albedo, fs_in.uv).rgb;
     float specular_intensity = texture(u_gbuffer.albedo, fs_in.uv).a;
+    float ambient_occlusion = texture(u_gbuffer.ssao, fs_in.uv).r;
 
     vec3 sun_direction = normalize(u_sun.direction);
     vec3 lamp_ray = u_lamp.position - position;
@@ -134,16 +145,16 @@ void main() {
     vec3 camera_ray = u_camera.position - position;
     vec3 camera_direction = normalize(camera_ray);
 
-    float sun_shadow = calculate_directional_light_shadow(
+    float sun_shadow = calc_sun_shadow(
         u_sun.depth_map, position, camera_ray, u_sun.space, u_sun.far_plane
     );
-    float lamp_shadow = calculate_point_light_shadow(
+    float lamp_shadow = calc_lamp_shadow(
         u_lamp.depth_map, position, camera_ray, lamp_ray, u_lamp.far_plane
     );
 
     vec3 result_light =
-    calc_blin_phong(camera_direction, sun_direction, normal, u_sun.light, sun_shadow, specular_intensity) +
-    calc_blin_phong(camera_direction, lamp_direction, normal, u_lamp.light, lamp_shadow, specular_intensity);
+    calc_blin_phong(camera_direction, sun_direction, normal, u_sun.light, sun_shadow, specular_intensity, ambient_occlusion) +
+    calc_blin_phong(camera_direction, lamp_direction, normal, u_lamp.light, lamp_shadow, specular_intensity, ambient_occlusion);
 
     vec3 hdr_color = result_light * color;
 

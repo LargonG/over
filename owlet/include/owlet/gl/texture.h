@@ -1,5 +1,6 @@
 #pragma once
 
+#include <owlet/gl/frame_buffer.h>
 #include <owlet/gl/memory.h>
 
 namespace owlet::gl {
@@ -70,7 +71,16 @@ struct Texture2D : Texture {
 
     Texture2D& AttachUniform(int32 unit);
 
+    Texture2D& CopyFromCurrentFrame(int32 level, std::tuple<int32, int32> offset, std::tuple<int32, int32> start,
+                                    std::tuple<int32, int32> size);
+
     auto Size() const noexcept { return m_size; }
+
+    template <typename T>
+    auto SizeT() const noexcept -> std::tuple<T, T> {
+        auto [width, height] = m_size;
+        return {static_cast<T>(width), static_cast<T>(height)};
+    }
 
   private:
     GLenum m_format;

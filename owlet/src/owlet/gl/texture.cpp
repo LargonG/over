@@ -1,3 +1,4 @@
+#include <owlet/gl/frame_buffer.h>
 #include <owlet/gl/texture.h>
 
 #include <tuple>
@@ -145,7 +146,29 @@ Texture2D& Texture2D::AttachUniform(int32 unit) {
 
     return *this;
 }
+Texture2D& Texture2D::CopyFromCurrentFrame(int32 level, std::tuple<int32, int32> offset, std::tuple<int32, int32> start,
+                                           std::tuple<int32, int32> size) {
+    auto* gl = GL();
 
+    auto raw_id = RawId();
+
+    auto [offset_x, offset_y] = offset;
+    auto [start_x, start_y] = start;
+    auto [size_x, size_y] = size;
+
+    gl->CopyTextureSubImage2D(raw_id,                          //
+                              static_cast<GLint>(level),       //
+                              static_cast<GLint>(offset_x),    //
+                              static_cast<GLint>(offset_y),    //
+                              static_cast<GLint>(start_x),     //
+                              static_cast<GLint>(start_y),     //
+                              static_cast<GLsizei>(size_x),    //
+                              static_cast<GLsizei>(size_y)     //
+    );
+    debug::GLCheckError(gl);
+
+    return *this;
+}
 CubeMap::CubeMap(Context* gl, TextureAllocator* alloc)
     : Texture(
           gl, [](Context* gl) { return gl->DefaultCubeMapAllocator(); }, alloc),

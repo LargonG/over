@@ -42,6 +42,7 @@ struct Material {
     Material& UpdateUniform(const std::string& name, glm::vec4 point);
     Material& UpdateUniform(const std::string& name, glm::vec3 point);
     Material& UpdateUniform(const std::string& name, glm::vec2 point);
+    Material& UpdateUniform(const std::string& name, int32 size, const glm::vec3* data);
 
     Material& UpdateUniform(const std::string& name, int32 a);
     Material& UpdateUniform(const std::string& name, int32 a, int32 b);

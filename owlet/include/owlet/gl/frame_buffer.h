@@ -1,11 +1,10 @@
 #pragma once
 
 #include <tuple>
+#include <vector>
 
 #include <owlet/gl/memory.h>
-
 #include <owlet/types.h>
-#include <vector>
 #include "owlet/gl/context.h"
 
 namespace owlet::gl {
@@ -59,6 +58,12 @@ struct FrameBuffer : Object<FrameBufferId> {
     FrameBuffer& Unbind();
 
     GLenum Status(GLenum target);
+
+    GLenum ReadBuffer() const noexcept { return m_read_buffer; }
+
+    static void Blit(FrameBuffer& from, FrameBuffer& to,            //
+                     Rect<int32> from_rect, Rect<int32> to_rect,    //
+                     GLbitfield mask, GLenum filter);
 
   private:
     void Bind(GLenum target, GLuint raw_id);

@@ -112,6 +112,10 @@ Material& Material::UpdateUniform(const std::string& name, glm::vec2 point) {
     return UpdateUniform(name, point.x, point.y);
 }
 
+Material& Material::UpdateUniform(const std::string& name, int32 count, const glm::vec3* data) {
+    return UpdateUniform(name, count, 3, reinterpret_cast<const float*>(data));
+}
+
 Material& Material::UpdateUniform(const std::string& name, int32 a) {
     return UpdateUniformT(name, GL_INT, a);
 }

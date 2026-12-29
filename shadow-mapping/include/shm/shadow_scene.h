@@ -125,6 +125,17 @@ struct GBuffer {
     Shader shader;
 };
 
+struct SSAO {
+    std::vector<glm::vec3> samples;
+    gpu::Texture2D noise;
+
+    gpu::FrameBuffer frame;
+
+    gpu::Texture2D ambient_occlusion;
+
+    Shader shader;
+};
+
 struct LBuffer {
     gpu::FrameBuffer frame;
 
@@ -136,6 +147,8 @@ struct LBuffer {
 
 struct Blur {
     gpu::FrameBuffer frame;
+    gpu::FrameBuffer result;
+
     gpu::Texture2D ping;
     gpu::Texture2D pong;
 
@@ -165,6 +178,8 @@ struct ShadowScene : owlet::engine::Scene {
     void OnInput(int32 key_code, int32 scan_code, int32 action, int32 mode) override;
 
   protected:
+    void BlurTexture(gpu::Texture2D& texture, int32 steps);
+
     d3::SpaceSettings m_settings;
 
     TextureMaterial m_brick;
@@ -182,8 +197,11 @@ struct ShadowScene : owlet::engine::Scene {
     Screen m_screen;
 
     GBuffer m_gbuffer;
+    SSAO m_ssao;
     LBuffer m_lbuffer;
     Blur m_blur;
     Accumulator m_accumulator;
+
+    bool use_ssao = true;
 };
 }    // namespace shm

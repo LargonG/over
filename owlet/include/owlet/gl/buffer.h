@@ -94,8 +94,13 @@ struct Buffer : Object<BufferId> {
     }
 
     template <class T>
-    [[nodiscard]] usize Size() {
+    [[nodiscard]] usize Size() const noexcept {
         return m_size_in_bytes / sizeof(T);
+    }
+
+    template <typename T, typename R>
+    [[nodiscard]] R SizeT() const noexcept {
+        return static_cast<R>(Size<T>());
     }
 
   private:

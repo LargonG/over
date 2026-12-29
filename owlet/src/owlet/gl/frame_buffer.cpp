@@ -1,3 +1,4 @@
+#include <owlet/debug/assert.h>
 #include <owlet/debug/require.h>
 #include <owlet/gl/frame_buffer.h>
 
@@ -120,6 +121,24 @@ GLenum FrameBuffer::Status(GLenum target) {
     debug::GLCheckError(gl);
 
     return result;
+}
+
+void FrameBuffer::Blit(FrameBuffer& from, FrameBuffer& to,            //
+                       Rect<int32> from_rect, Rect<int32> to_rect,    //
+                       GLbitfield mask, GLenum filter) {
+    debug::Assert(from.GL() == to.GL(), "Should be the same gl context");
+    auto* gl = from.GL();
+
+    auto from_raw_id = from.RawId();
+    auto to_raw_id = to.RawId();
+
+    gl->BlitNamedFramebuffer(from_raw_id, to_raw_id,            //
+                             from_rect.left, from_rect.down,    //
+                             from_rect.right, from_rect.up,     //
+                             to_rect.left, to_rect.down,        //
+                             to_rect.right, to_rect.up,         //
+                             mask, filter);
+    debug::GLCheckError(gl);
 }
 
 FrameBuffer& FrameBuffer::Bind(FrameBuffer* previous, GLenum target) {

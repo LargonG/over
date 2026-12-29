@@ -18,4 +18,9 @@ using float32 = float;
 
 // No need of using double precision in render-engine
 // using float64 = double;
+
+template <typename T>
+struct Rect {
+    T left, down, right, up;
+};
 }    // namespace owlet
