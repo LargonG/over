@@ -25,8 +25,9 @@ And other:
 - Normal mapping
 - Parallax mapping
 - Bloom effect
+- SSAO
 
-<img width="1161" height="899" alt="image" src="https://github.com/user-attachments/assets/46c947bb-2937-468b-a80e-2c6576ee1c36" />
+<img width="1753" height="937" alt="image" src="https://github.com/user-attachments/assets/54490851-6c98-4890-8093-d0ad215a873b" />
 
 ## Over core/engine
 _`C++17`, `OpenGL 3.0`, `glad`_
