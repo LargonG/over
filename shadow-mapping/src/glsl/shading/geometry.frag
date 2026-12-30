@@ -110,7 +110,7 @@ void main() {
     
     vec3 normal = float(u_material.is_active != 0) * (texture(u_material.normal_map, uv).rgb * 2.0 - 1.0)
                 + float(u_material.is_active == 0) * vec3(0.0, 0.0, 1.0);
-    vec3 color = float(u_material.is_active != 0) * texture(u_material.diffuse_map, uv).rgb
+    vec3 color = float(u_material.is_active != 0) * pow(texture(u_material.diffuse_map, uv).rgb, vec3(2.2))
                + float(u_material.is_active == 0) * vec3(0.8, 0.7, 0.4);
     float specular_intensity = 64.0;
 

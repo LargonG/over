@@ -772,7 +772,7 @@ void ShadowScene::Update(float dt) {
             .UpdateSampler("u_gbuffer.ssao", 5)
 
             .UpdateSampler("u_sun.depth_map", 3)
-            .UpdateUniform("u_sun.light", glm::vec3(1.1, 1.01, 1.0) * 100.0f)
+            .UpdateUniform("u_sun.light", glm::vec3(1.1, 1.01, 1.0) * 150.0f)
             .UpdateUniform("u_sun.direction", m_sun.camera.position - m_sun.camera.target)
             .UpdateUniform("u_sun.space", m_sun.camera.ViewProjectionMatrix())
             .UpdateUniform("u_sun.far_plane", m_sun.camera.clip.y)
