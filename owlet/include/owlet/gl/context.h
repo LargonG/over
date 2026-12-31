@@ -6,6 +6,14 @@
 
 #include <owlet/types.h>
 
+#define WL__GL_SAFE_CALL(func) \
+    gl->func;                  \
+    debug::GLCheckError(gl)
+
+#define WL__GL_SAFE_CALL_RETURN(func, value) \
+    value = gl->func;                        \
+    debug::GLCheckError(gl)
+
 namespace owlet::os {
 struct Window;
 }

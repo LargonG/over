@@ -1,8 +1,11 @@
 #pragma once
 
+#include <span>
+
 #include <glad/gl.h>
 
 #include <owlet/debug/gl.h>
+#include <owlet/gl/context.h>
 #include <owlet/gl/memory.h>
 
 namespace owlet::gl {
@@ -62,7 +65,17 @@ struct Buffer : Object<BufferId> {
 
     Buffer& Alloc(usize size, const void* data, Usage usage);
 
+    template <typename T>
+    Buffer& Alloc(usize count, const T* data, Usage usage) {
+        return Alloc(count * sizeof(T), reinterpret_cast<const void*>(data), usage);
+    }
+
     Buffer& Write(usize offset, usize size, const void* data);
+
+    template <typename T>
+    Buffer& Write(usize offset, std::span<T> values) {
+        Write(offset, values.size() * sizeof(T), reinterpret_cast<const void*>(values.data()));
+    }
 
     template <class T, typename F>
         requires std::is_invocable_v<F, T*, usize>
@@ -70,20 +83,19 @@ struct Buffer : Object<BufferId> {
         auto* gl = GL();
         auto id = RawId();
 
-        T* value = reinterpret_cast<T*>(gl->MapNamedBuffer(id, static_cast<GLenum>(access)));
-        debug::GLCheckError(gl);
+        void* value = nullptr;
+        WL__GL_SAFE_CALL_RETURN(MapNamedBuffer(id, static_cast<GLenum>(access)), value);
 
-        std::forward<F>(func)(value, Size<T>());
+        std::forward<F>(func)(reinterpret_cast<T*>(value), Size<T>());
 
-        gl->UnmapNamedBuffer(id);
-        debug::GLCheckError(gl);
+        WL__GL_SAFE_CALL(UnmapNamedBuffer(id));
 
         return *this;
     }
 
     template <class T, typename F>
     T As(F&& func) {
-        auto val = T(*this);
+        auto val = As<T>();
         std::forward<F>(func)(val);
         return val;
     }

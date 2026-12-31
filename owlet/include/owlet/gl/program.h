@@ -17,8 +17,6 @@ struct Shader;
 struct VertexShader;
 struct FragmentShader;
 
-WL_DEF_ALLOC_IMPL(Program);
-
 struct SimpleProgramAllocator : ProgramAllocator {
     // Inherited via ProgramAllocator
     ProgramId Alloc(Context*) override;

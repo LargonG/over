@@ -9,6 +9,7 @@
 
 namespace owlet::d3 {
 
+// it was a mistake...
 using span3 = std::span<glm::vec3>;
 using span2 = std::span<glm::vec2>;
 using ispan = std::span<int32>;
@@ -27,6 +28,11 @@ struct Shape {
 
 template <typename T>
 usize bufsize(const std::vector<T>& values) {
+    return values.size() * sizeof(T);
+}
+
+template <typename T>
+usize bufsize(std::span<T> values) {
     return values.size() * sizeof(T);
 }
 

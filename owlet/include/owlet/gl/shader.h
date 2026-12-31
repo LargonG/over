@@ -4,20 +4,12 @@
 #include <span>
 #include <string>
 #include <string_view>
-
-#include <owlet/gl/memory.h>
 #include <vector>
 
+#include <owlet/gl/allocator.h>
+#include <owlet/gl/memory.h>
+
 namespace owlet::gl {
-
-enum class ShaderId : GLuint { Null = 0 };
-
-struct ShaderAllocator : Allocator<ShaderId> {
-  public:
-    virtual ~ShaderAllocator() = default;
-
-    virtual GLenum ShaderType() const noexcept = 0;
-};
 
 struct SimpleShaderAllocator : ShaderAllocator {
   public:

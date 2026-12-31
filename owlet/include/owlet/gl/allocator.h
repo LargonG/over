@@ -17,16 +17,28 @@ struct Allocator {
     virtual void Dealloc(Context*, Id) noexcept = 0;
 };
 
-#define WL_DEF_GL_ID(name) enum class name##Id : GLuint{Null = 0};
-#define WL_DEF_GL_ALLOC(name) \
-    struct name##Allocator : Allocator<name##Id> {};
+#define WL__DEF_GL_ID(name) enum class name##Id : GLuint{Null = 0};
+#define WL__DEF_GL_ALLOC(name)                     \
+    struct name##Allocator : Allocator<name##Id> { \
+        virtual ~name##Allocator() = default;      \
+    };
 
-#define WL_DEF_ALLOC_IMPL(name) WL_DEF_GL_ID(name) WL_DEF_GL_ALLOC(name)
+#define WL__DEF_ALLOC_IMPL(name) WL__DEF_GL_ID(name) WL__DEF_GL_ALLOC(name)
 
-WL_DEF_ALLOC_IMPL(Buffer);
-WL_DEF_ALLOC_IMPL(Texture);
-WL_DEF_ALLOC_IMPL(RenderBuffer);
-WL_DEF_ALLOC_IMPL(FrameBuffer);
-WL_DEF_ALLOC_IMPL(VertexArray);
+WL__DEF_ALLOC_IMPL(Buffer);
+WL__DEF_ALLOC_IMPL(Texture);
+WL__DEF_ALLOC_IMPL(RenderBuffer);
+WL__DEF_ALLOC_IMPL(FrameBuffer);
+WL__DEF_ALLOC_IMPL(VertexArray);
+WL__DEF_ALLOC_IMPL(Program);
+
+WL__DEF_GL_ID(Shader);
+
+struct ShaderAllocator : Allocator<ShaderId> {
+  public:
+    virtual ~ShaderAllocator() = default;
+
+    virtual GLenum ShaderType() const noexcept = 0;
+};
 
 }    // namespace owlet::gl

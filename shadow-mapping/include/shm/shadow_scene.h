@@ -34,6 +34,13 @@ struct TextureMaterial {
     gpu::Texture2D displacement_map;
 };
 
+struct Vertex {
+    glm::vec3 position;
+    glm::vec3 tangent;
+    glm::vec3 normal;
+    glm::vec2 uv;
+};
+
 struct Geometry {
     gpu::VertexArray self;
     gpu::Buffer vbuffer;

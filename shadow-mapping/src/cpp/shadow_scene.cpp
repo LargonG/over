@@ -1,6 +1,7 @@
 #include <shm/shadow_scene.h>
 
 #include <array>
+#include <cstddef>
 #include <filesystem>
 #include <glm/gtc/quaternion.hpp>
 #include <random>
@@ -12,16 +13,9 @@
 #include <owlet/3d/transform.h>
 #include <owlet/debug/log.h>
 #include <owlet/debug/require.h>
-#include <owlet/gl/allocator.h>
-#include <owlet/gl/buffer.h>
-#include <owlet/gl/context.h>
-#include <owlet/gl/frame_buffer.h>
-#include <owlet/gl/program.h>
-#include <owlet/gl/shader.h>
+#include <owlet/gl/core.h>
 #include <owlet/gl/targets/index_buffer.h>
-#include <owlet/gl/texture.h>
 #include <owlet/gl/utils/material.h>
-#include <owlet/gl/vertex_array.h>
 #include <owlet/types.h>
 #include <owlet/utils/files.h>
 
@@ -38,15 +32,16 @@ namespace shm {
 using namespace owlet;
 
 using glm::vec3;
-struct PointLight_ {
+
+struct PointLightSettings {
     vec3 position = {2, 2, 0};
     float near_plane = 1.0f;
     float far_plane = 10.0f;
 };
 
-const PointLight_ point_light;
+const PointLightSettings point_light;
 
-const std::array<d3::Camera, 6> point_light_views(PointLight_ pt) {
+const std::array<d3::Camera, 6> point_light_views(PointLightSettings pt) {
     auto pos = pt.position;
 
     std::array<vec3, 6> dirs = {
@@ -270,28 +265,28 @@ void ShadowScene::Load() {
 
     // Cube geometry initialization
     {
-        auto vertices = d3::Flatten(d3::Cube());
-        auto normals = d3::GenerateNormals(vertices);
+        auto positions = d3::Flatten(d3::Cube());
+        auto normals = d3::GenerateNormals(positions);
 
-        using d3::bufsize;
+        std::vector<Vertex> vertices(positions.size());
+        for (usize i = 0; i < vertices.size(); i++) {
+            vertices[i] = {
+                .position = positions[i],
+                .tangent = glm::vec3(0.0f),
+                .normal = normals[i],
+                .uv = glm::vec2(0.0),
+            };
+        }
 
-        m_cube
-            .vbuffer                                        //
-            .Alloc(bufsize(vertices) + bufsize(normals),    //
-                   nullptr, gl::Buffer::Usage::StaticDraw)
-            .Write(0, bufsize(vertices), vertices.data())
-            .Write(bufsize(vertices), bufsize(normals), normals.data());
+        m_cube.vbuffer.Alloc<Vertex>(vertices.size(), vertices.data(), gpu::Buffer::Usage::StaticDraw);
 
         m_cube
             .self    //
-            .Attach(0, m_cube.vbuffer, 0, sizeof(glm::vec3))
-            .Attach(2, m_cube.vbuffer, bufsize(vertices), sizeof(glm::vec3));
-
-        m_cube.self
-            .Format(0, GL_FLOAT, 3, 0)    //
-            .Format(2, GL_FLOAT, 3, 0)
+            .Attach(0, m_cube.vbuffer, 0, sizeof(Vertex))
+            .Format(0, GL_FLOAT, 3, offsetof(Vertex, position))
+            .Format(2, GL_FLOAT, 3, offsetof(Vertex, normal))
             .BindFormat(0, 0)
-            .BindFormat(2, 2)
+            .BindFormat(0, 2)
             .Enable(0)
             .Enable(2);
 
@@ -300,8 +295,8 @@ void ShadowScene::Load() {
 
     // Plane geometry initialization
     {
-        auto vertices = d3::Flatten(d3::Plane());
-        auto normals = d3::GenerateNormals(vertices);
+        auto positions = d3::Flatten(d3::Plane());
+        auto normals = d3::GenerateNormals(positions);
         std::vector<glm::vec2> uv = {
             {0, 0},    //
             {1, 0},    //
@@ -311,39 +306,32 @@ void ShadowScene::Load() {
             {0, 0}     //
         };
 
-        auto [tangents, _bitangents] = d3::GenerateTangents(vertices, uv);
+        auto [tangents, _bitangents] = d3::GenerateTangents(positions, uv);
 
-        using d3::bufsize;
+        std::vector<Vertex> vertices(positions.size());
 
-        m_plane.vbuffer
-            .Alloc(bufsize(vertices)         //
-                       + bufsize(uv)         //
-                       + bufsize(normals)    //
-                       + bufsize(tangents),
-                   nullptr, gpu::Buffer::Usage::StaticDraw)
-            .Write(0, bufsize(vertices), vertices.data())
-            .Write(bufsize(vertices), bufsize(uv), uv.data())
-            .Write(bufsize(vertices) + bufsize(uv), bufsize(normals), normals.data())
-            .Write(bufsize(vertices) + bufsize(uv) + bufsize(normals), bufsize(tangents), tangents.data());
+        for (usize i = 0; i < vertices.size(); i++) {
+            vertices[i] = {
+                .position = positions[i],
+                .tangent = tangents[i],
+                .normal = normals[i],
+                .uv = uv[i],
+            };
+        }
 
-        m_plane
-            .self    //
-            .Attach(0, m_plane.vbuffer, 0, sizeof(glm::vec3))
-            .Attach(1, m_plane.vbuffer, bufsize(vertices), sizeof(glm::vec2))
-            .Attach(2, m_plane.vbuffer,    //
-                    bufsize(vertices) + bufsize(uv), sizeof(glm::vec3))
-            .Attach(3, m_plane.vbuffer, bufsize(vertices) + bufsize(uv) + bufsize(normals), sizeof(glm::vec3));
+        m_plane.vbuffer.Alloc<Vertex>(vertices.size(), vertices.data(), gpu::Buffer::Usage::StaticDraw);
 
         m_plane
             .self    //
-            .Format(0, GL_FLOAT, 3, 0)
-            .Format(1, GL_FLOAT, 2, 0)
-            .Format(2, GL_FLOAT, 3, 0)
-            .Format(3, GL_FLOAT, 3, 0)
+            .Attach(0, m_plane.vbuffer, 0, sizeof(Vertex))
+            .Format(0, GL_FLOAT, 3, offsetof(Vertex, position))
+            .Format(1, GL_FLOAT, 2, offsetof(Vertex, uv))
+            .Format(2, GL_FLOAT, 3, offsetof(Vertex, normal))
+            .Format(3, GL_FLOAT, 3, offsetof(Vertex, tangent))
             .BindFormat(0, 0)
-            .BindFormat(1, 1)
-            .BindFormat(2, 2)
-            .BindFormat(3, 3)
+            .BindFormat(0, 1)
+            .BindFormat(0, 2)
+            .BindFormat(0, 3)
             .Enable(0)
             .Enable(1)
             .Enable(2)
@@ -426,26 +414,30 @@ void ShadowScene::Load() {
             {0, 1},    //
         };
 
-        self.vbuf                                //
-            .Alloc(d3::bufsize(rect.vertices)    //
-                       + d3::bufsize(uvs),
-                   nullptr,    //
-                   gpu::Buffer::Usage::StaticDraw)
-            .Write(0, d3::bufsize(rect.vertices), rect.vertices.data())
-            .Write(d3::bufsize(rect.vertices), d3::bufsize(uvs), uvs.data());
+        std::vector<Vertex> vertices(rect.vertices.size());
 
-        self.ibuf                                 //
-            .Alloc(d3::bufsize(rect.elements),    //
-                   rect.elements.data(),          //
-                   gpu::Buffer::Usage::StaticDraw);
+        for (usize i = 0; i < vertices.size(); i++) {
+            vertices[i] = {
+                .position = rect.vertices[i],
+                .tangent = glm::vec3(0.0),
+                .normal = glm::vec3(0.0),
+                .uv = uvs[i],
+            };
+        }
+
+        self.vbuf.Alloc<Vertex>(vertices.size(), vertices.data(), gpu::Buffer::Usage::StaticDraw);
+
+        self.ibuf                                  //
+            .Alloc<int32>(rect.elements.size(),    //
+                          rect.elements.data(),    //
+                          gpu::Buffer::Usage::StaticDraw);
 
         self.rect    //
-            .Format(0, GL_FLOAT, 3, 0)
-            .Format(1, GL_FLOAT, 2, 0)
-            .Attach(0, self.vbuf, 0, sizeof(glm::vec3))
-            .Attach(1, self.vbuf, d3::bufsize(rect.vertices), sizeof(glm::vec2))
+            .Format(0, GL_FLOAT, 3, offsetof(Vertex, position))
+            .Format(1, GL_FLOAT, 2, offsetof(Vertex, uv))
+            .Attach(0, self.vbuf, 0, sizeof(Vertex))
             .BindFormat(0, 0)
-            .BindFormat(1, 1)
+            .BindFormat(0, 1)
             .Enable(0)
             .Enable(1)
             .AttachIndex(self.ibuf.As<gpu::IndexBuffer>());
@@ -620,6 +612,7 @@ void ShadowScene::Update(float dt) {
 
         for (usize i = 0; i < self.views.size(); i++) {
             // UniformLocation in material cannot locate arrays yet
+            // Actually can, but whole array in one location
             auto location = program.UniformLocation(fmt::format("u_shadow_matrices[{}]", i));
             program.UpdateUniform(location, false, self.views[i].ViewProjectionMatrix());
         }
@@ -651,8 +644,9 @@ void ShadowScene::Update(float dt) {
         self.shadow.frame.Bind(nullptr, GL_FRAMEBUFFER);
         prog.GL()->Clear(GL_DEPTH_BUFFER_BIT);
 
-        mat.UpdateUniform("u_mvp.view", self.camera.ViewMatrix());
-        mat.UpdateUniform("u_mvp.projection", self.camera.ProjectionMatrix());
+        mat    //
+            .UpdateUniform("u_mvp.view", self.camera.ViewMatrix())
+            .UpdateUniform("u_mvp.projection", self.camera.ProjectionMatrix());
 
         m_state.Begin(nullptr);
         m_state.GL()->CullFace(GL_FRONT);
@@ -908,7 +902,7 @@ void ShadowScene::BlurTexture(gpu::Texture2D& texture, int32 steps) {
     gpu::FrameBuffer::Blit(frame, result,                          //
                            {0, 0, width, height},                  //
                            {0, 0, result_width, result_height},    //
-                           GL_COLOR_BUFFER_BIT, GL_LINEAR);
+                           GL_COLOR_BUFFER_BIT, gpu::FrameBuffer::BlitFilter::Linear);
 }
 
 }    // namespace shm

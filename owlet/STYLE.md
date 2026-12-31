@@ -7,3 +7,4 @@
 - Don't create `.cpp` file for every implementation, use _header only_ where possible and no compilation speed required
   Use `.cpp` separation & `pimpl` __ONLY__ when you are sure and have strong opinion about what you are doing
 - For `#define` block use __WL\___ prefix
+- __WL\_\___ for internal usage
