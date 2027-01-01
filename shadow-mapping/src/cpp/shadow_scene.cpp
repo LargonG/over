@@ -1,3 +1,6 @@
+#include <owlet/gl/allocator.h>
+#include <owlet/gl/frame_buffer.h>
+#include <owlet/gl/texture.h>
 #include <shm/shadow_scene.h>
 
 #include <array>
@@ -182,6 +185,7 @@ ShadowScene::ShadowScene(owlet::gl::Context* gl)
           .positions = gpu::Texture2D(gl),
           .normals = gpu::Texture2D(gl),
           .albedos = gpu::Texture2D(gl),
+          .visuals = gpu::Texture2D(gl),
           .depth = gpu::RenderBuffer(gl),
           .shader = Shader(gl),
       }),
@@ -189,7 +193,7 @@ ShadowScene::ShadowScene(owlet::gl::Context* gl)
           .samples = std::vector<glm::vec3>(),
           .noise = gpu::Texture2D(gl),
           .frame = gpu::FrameBuffer(gl),
-          .ambient_occlusion = gpu::Texture2D(gl),
+          .texture = gpu::Texture2D(gl),
           .shader = Shader(gl),
       }),
       m_lbuffer({
@@ -451,8 +455,14 @@ void ShadowScene::Load() {
         self.frame.Attach(GL_COLOR_ATTACHMENT0, 0, self.positions)
             .Attach(GL_COLOR_ATTACHMENT1, 0, self.normals)
             .Attach(GL_COLOR_ATTACHMENT2, 0, self.albedos)
+            .Attach(gpu::FrameBuffer::ColorAttachment(3), self.visuals)
             .Attach(GL_DEPTH_ATTACHMENT, self.depth)
-            .DrawBuffers({GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1, GL_COLOR_ATTACHMENT2});
+            .DrawBuffers({
+                gpu::FrameBuffer::ColorAttachment(0),
+                gpu::FrameBuffer::ColorAttachment(1),
+                gpu::FrameBuffer::ColorAttachment(2),
+                gpu::FrameBuffer::ColorAttachment(3),
+            });
 
         self.positions.Alloc(GL_RGB32F, window_size)
             .Filter(gpu::TextureMinFilter::Near, gpu::TextureMagFilter::Near)
@@ -464,6 +474,10 @@ void ShadowScene::Load() {
 
         self.albedos.Alloc(GL_RGBA16F, window_size)
             .Filter(gpu::TextureMinFilter::Near, gpu::TextureMagFilter::Near)
+            .Wrap(gpu::TextureWrap::ToEdge, gpu::TextureWrap::ToEdge);
+
+        self.visuals.Alloc(GL_RGB16F, window_size)
+            .Filter(gpu::TextureMinFilter::Near2, gpu::TextureMagFilter::Near)
             .Wrap(gpu::TextureWrap::ToEdge, gpu::TextureWrap::ToEdge);
 
         self.depth.Alloc(GL_DEPTH_COMPONENT24, window_size);
@@ -496,14 +510,14 @@ void ShadowScene::Load() {
             .Wrap(gpu::TextureWrap::Repeat, gpu::TextureWrap::Repeat)
             .Write(0, {0, 0}, size, GL_RGB, GL_FLOAT, noise.data());
 
-        self.ambient_occlusion    //
-            .Alloc(GL_R16F, window_size)
-            .Filter(gpu::TextureMinFilter::Near2, gpu::TextureMagFilter::Near)
-            .Wrap(gpu::TextureWrap::ToEdge, gpu::TextureWrap::ToEdge);
-
         self.frame    //
-            .Attach(GL_COLOR_ATTACHMENT0, 0, self.ambient_occlusion)
+            .Attach(GL_COLOR_ATTACHMENT0, 0, self.texture)
             .DrawBuffer(GL_COLOR_ATTACHMENT0);
+
+        self.texture    //
+            .Alloc(GL_R16F, window_size)
+            .Filter(gpu::TextureMinFilter::Linear, gpu::TextureMagFilter::Linear)
+            .Wrap(gpu::TextureWrap::ToEdge, gpu::TextureWrap::ToEdge);
 
         LoadShader(self.shader, std::filesystem::current_path() / "glsl" / "shading", "ssao");
 
@@ -542,8 +556,8 @@ void ShadowScene::Load() {
             .Attach(GL_COLOR_ATTACHMENT1, 0, self.pong)
             .DrawBuffer(GL_COLOR_ATTACHMENT0);
 
-        auto [width, height] = m_lbuffer.brightness.Size();
-        const float coefficient = 0.2f;
+        auto [width, height] = window_size;
+        const float coefficient = 0.5f;
         width = usize(width * coefficient);
         height = usize(height * coefficient);
 
@@ -584,14 +598,19 @@ void ShadowScene::Update(float dt) {
     auto draw = [&](gpu::Material& mat) {
         mat    //
             .UpdateUniform("u_mvp.model", m_cube.transform.Matrix(m_settings))
-            .UpdateUniform("u_material.is_active", 0);
+            .UpdateUniform("u_material.is_active", 0)
+            .UpdateUniform("u_material.roughness", 0.2f)
+            .UpdateUniform("u_material.metalness", 1.0f);
         m_cube.self.Bind();
         m_cube.self.GL()->DrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(m_cube.cnt));
         m_cube.self.Unbind();
 
         mat    //
             .UpdateUniform("u_mvp.model", m_plane.transform.Matrix(m_settings))
-            .UpdateUniform("u_material.is_active", 1);
+            .UpdateUniform("u_material.is_active", 1)
+            .UpdateUniform("u_material.roughness", 0.4f)
+            .UpdateUniform("u_material.metalness", 0.3f);
+        m_cube.self.Bind();
         m_plane.self.Bind();
         m_plane.self.GL()->DrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(m_plane.cnt));
         m_plane.self.Unbind();
@@ -665,12 +684,10 @@ void ShadowScene::Update(float dt) {
         auto& program = self.shader.program;
         auto& material = self.shader.material;
         auto* gl = program.GL();
-        auto size = self.positions.Size();
+        auto [width, height] = self.positions.SizeT<GLsizei>();
 
         program.Use();
-        gl->Viewport(0, 0,                                       //
-                     static_cast<GLsizei>(std::get<0>(size)),    //
-                     static_cast<GLsizei>(std::get<1>(size)));
+        gl->Viewport(0, 0, width, height);
         frame.Bind(nullptr, GL_FRAMEBUFFER);
         gl->Clear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
@@ -700,16 +717,15 @@ void ShadowScene::Update(float dt) {
         auto& frame = self.frame;
         auto& program = self.shader.program;
         auto& material = self.shader.material;
-        auto size = self.ambient_occlusion.SizeT<GLsizei>();
+        auto [width, height] = self.texture.SizeT<GLsizei>();
         auto* gl = program.GL();
 
         program.Use();
         frame.Bind(nullptr, GL_FRAMEBUFFER);
-        gl->Viewport(0, 0,                 //
-                     std::get<0>(size),    //
-                     std::get<1>(size)     //
-        );
+        gl->Viewport(0, 0, width, height);
+        gl->ClearColor(1.0f, 1.0f, 1.0f, 1.0f);
         gl->Clear(GL_COLOR_BUFFER_BIT);
+        gl->ClearColor(0.0f, 0.0f, 0.0f, 1.0f);
 
         material    //
             .UpdateUniform("u_mvp.view", m_main_camera.GetCamera().ViewMatrix())
@@ -736,12 +752,11 @@ void ShadowScene::Update(float dt) {
                              GL_UNSIGNED_INT, nullptr);
             m_screen.rect.Unbind();
         }
-
         frame.Unbind();
     }
 
     // Blur SSAO
-    BlurTexture(m_ssao.ambient_occlusion, 4);
+    BlurTexture(m_ssao.texture, 4);
 
     // Deffered shading lighting pass
     {
@@ -750,12 +765,10 @@ void ShadowScene::Update(float dt) {
         auto& program = self.shader.program;
         auto& material = self.shader.material;
         auto* gl = program.GL();
-        auto size = self.light.Size();
+        auto [width, height] = self.light.SizeT<GLsizei>();
 
         program.Use();
-        gl->Viewport(0, 0,                                       //
-                     static_cast<GLsizei>(std::get<0>(size)),    //
-                     static_cast<GLsizei>(std::get<1>(size)));
+        gl->Viewport(0, 0, width, height);
         frame.Bind(nullptr, GL_FRAMEBUFFER);
         gl->Clear(GL_COLOR_BUFFER_BIT);
 
@@ -763,15 +776,16 @@ void ShadowScene::Update(float dt) {
             .UpdateSampler("u_gbuffer.position", 0)
             .UpdateSampler("u_gbuffer.normal", 1)
             .UpdateSampler("u_gbuffer.albedo", 2)
-            .UpdateSampler("u_gbuffer.ssao", 5)
+            .UpdateSampler("u_gbuffer.visual", 3)
+            .UpdateSampler("u_gbuffer.ssao", 4)
 
-            .UpdateSampler("u_sun.depth_map", 3)
+            .UpdateSampler("u_sun.depth_map", 5)
             .UpdateUniform("u_sun.light", glm::vec3(1.1, 1.01, 1.0) * 150.0f)
             .UpdateUniform("u_sun.direction", m_sun.camera.position - m_sun.camera.target)
             .UpdateUniform("u_sun.space", m_sun.camera.ViewProjectionMatrix())
             .UpdateUniform("u_sun.far_plane", m_sun.camera.clip.y)
 
-            .UpdateSamplerCube("u_lamp.depth_map", 4)
+            .UpdateSamplerCube("u_lamp.depth_map", 6)
             .UpdateUniform("u_lamp.light", glm::vec3(0.0, 0.2, 1.0) * 20.0f)
             .UpdateUniform("u_lamp.position", point_light.position)
             .UpdateUniform("u_lamp.far_plane", point_light.far_plane)
@@ -783,15 +797,16 @@ void ShadowScene::Update(float dt) {
         m_gbuffer.positions.AttachUniform(0);
         m_gbuffer.normals.AttachUniform(1);
         m_gbuffer.albedos.AttachUniform(2);
+        m_gbuffer.visuals.AttachUniform(3);
+        m_ssao.texture.AttachUniform(4);
 
-        m_sun.shadow.texture.AttachUniform(3);
-        m_lamp.shadow.texture.AttachUniform(4);
-        m_ssao.ambient_occlusion.AttachUniform(5);
+        m_sun.shadow.texture.AttachUniform(5);
+        m_lamp.shadow.texture.AttachUniform(6);
 
         m_screen.rect.Bind();
-        gl->DrawElements(GL_TRIANGLES,                                         //
-                         static_cast<GLsizei>(m_screen.ibuf.Size<int32>()),    //
-                         GL_UNSIGNED_INT,                                      //
+        gl->DrawElements(GL_TRIANGLES,                             //
+                         m_screen.ibuf.SizeT<int32, GLsizei>(),    //
+                         GL_UNSIGNED_INT,                          //
                          nullptr);
         m_screen.rect.Unbind();
 

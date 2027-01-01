@@ -6,6 +6,8 @@ uniform struct Material {
     sampler2D displacement_map;
     float max_height;
     int is_active;
+    float roughness;
+    float metalness;
 } u_material;
 
 uniform struct Camera {
@@ -86,6 +88,7 @@ in VS_OUT {
 layout(location = 0) out vec3 o_position;
 layout(location = 1) out vec3 o_normal;
 layout(location = 2) out vec4 o_albedo;
+layout(location = 3) out vec3 o_visuals;
 
 void main() {
     mat3 tbn = normalize_tbn(fs_in.tbn);
@@ -119,4 +122,5 @@ void main() {
     o_normal = normalize(tbn * normal);
     o_albedo.rgb = color;
     o_albedo.a = specular_intensity;
+    o_visuals = vec3(u_material.roughness, u_material.metalness, 0.15);
 }

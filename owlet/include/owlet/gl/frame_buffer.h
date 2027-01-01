@@ -73,7 +73,7 @@ struct FrameBuffer : Object<FrameBufferId> {
         Linear = GL_LINEAR,
     };
 
-    [[nodiscard]] constexpr Attachment ColorAttachment(usize i) noexcept {
+    [[nodiscard]] static constexpr Attachment ColorAttachment(usize i) noexcept {
         return static_cast<Attachment>(GL_COLOR_ATTACHMENT0 + i);
     }
 

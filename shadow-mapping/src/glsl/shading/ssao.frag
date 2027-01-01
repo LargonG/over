@@ -58,4 +58,5 @@ void main() {
     }
 
     ambient_occlusion /= SAMPLES_SIZE;
+    ambient_occlusion = 1.0 - ambient_occlusion;
 }

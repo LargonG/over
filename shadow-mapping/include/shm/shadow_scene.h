@@ -126,6 +126,7 @@ struct GBuffer {
     gpu::Texture2D positions;
     gpu::Texture2D normals;
     gpu::Texture2D albedos;
+    gpu::Texture2D visuals;
 
     gpu::RenderBuffer depth;
 
@@ -137,8 +138,7 @@ struct SSAO {
     gpu::Texture2D noise;
 
     gpu::FrameBuffer frame;
-
-    gpu::Texture2D ambient_occlusion;
+    gpu::Texture2D texture;
 
     Shader shader;
 };

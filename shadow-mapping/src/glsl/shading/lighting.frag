@@ -1,11 +1,12 @@
 #version 440 core
 
-#define PI 3.14
+#define PI 3.14159265359
 
 uniform struct GBuffer {
     sampler2D position;
     sampler2D normal;
     sampler2D albedo;
+    sampler2D visual;
     sampler2D ssao;
 } u_gbuffer;
 
@@ -64,7 +65,8 @@ float calc_sun_shadow(
     vec3 camera_ray,
     mat4 space,
     float far_plane) {
-        // todo bugfix: rewrite
+    const float bias = 0.02;
+    // todo bugfix: rewrite
     vec4 light_space_position = space * vec4(position, 1.0);
 
     vec3 projection_position = light_space_position.xyz / light_space_position.w;
@@ -85,7 +87,7 @@ float calc_sun_shadow(
             sin(angle)
         ) * texel_size;
         float depth = texture(depth_map, projection_position.xy + offset).r;
-        shadow += actual_depth < 1.0 && actual_depth > depth ? 1.0 : 0.0;
+        shadow += actual_depth < 1.0 && actual_depth > depth + bias ? 1.0 : 0.0;
     }
 
     shadow /= k;
@@ -124,6 +126,71 @@ float calc_lamp_shadow(
     return clamp(shadow, 0.0, 0.99);
 }
 
+// One refers to ratio of microfacets aligned to halfway vector
+// Another - to ratio of self shadowing
+// And the last one - to ratio of reflected light
+
+float trowbridge_reitz_ggx(float NdotH, float roughness) {
+    float a = roughness * roughness;
+    float a2 = a * a;
+    
+    float denom = PI * pow(pow(NdotH, 2.0) * (a2 - 1.0) + 1.0, 2.0);
+    return a2 / denom;
+}
+
+float normal_distribution_function(float NdotH, float roughness) {
+    return trowbridge_reitz_ggx(NdotH, roughness);
+}
+
+float schlick_ggx(float NdotV, float roughness) {
+    float k = pow(roughness + 1.0, 2) / 8.0;
+
+    return NdotV / (NdotV * (1.0 - k) + k);
+}
+
+float geometry_function(float NdotV, float NdotL, float roughness) {
+    return schlick_ggx(NdotV, roughness) * schlick_ggx(NdotL, roughness);
+}
+
+vec3 fresnel_equation(float HdotV, vec3 F0) {
+    return F0 + (1.0 - F0) * pow(clamp(1.0 - HdotV, 0.0, 1.0), 5.0);
+}
+
+vec3 calculate_point_light_radiance(
+    vec3 light_ray, vec3 light_color
+) {
+    float dist = length(light_ray);
+    float attenuation = 1.0 / (dist);
+    return light_color / attenuation;
+}
+
+vec3 calculate_light(
+    float NdotV, float NdotL, float NdotH, float HdotV,
+    vec3 radiance,
+    vec3 surface_color, float roughness, float metalness,
+    float ambient_occlusion, vec3 ambient_intensity,
+    float shadow
+) {
+    vec3 F0 = mix(vec3(0.04), surface_color, metalness);
+    vec3 F = fresnel_equation(HdotV, F0);
+    
+    vec3 kS = F;
+    vec3 kD = (1.0 - kS) * (1.0 - metalness);
+    
+    float D = normal_distribution_function(NdotH, roughness);
+    float G = geometry_function(NdotV, NdotL, roughness);
+
+    vec3 ambient = ambient_intensity * ambient_occlusion * surface_color * radiance;
+    vec3 fr = kD * surface_color / PI + F * D * G / (4.0 * NdotV * NdotL + 0.0001);
+
+    return ambient + (1.0 - shadow) * fr * radiance * NdotL;
+}
+
+vec3 get_brightness(vec3 hdr_color, float border) {
+    float brightness = dot(hdr_color, vec3(0.2126, 0.7152, 0.0722));
+    return hdr_color * clamp(brightness / border - 0.5, 0.0, 1.0);
+}
+
 in VS_OUT {
     vec3 position;
     vec2 uv;
@@ -138,12 +205,17 @@ void main() {
     vec3 color = texture(u_gbuffer.albedo, fs_in.uv).rgb;
     float specular_intensity = texture(u_gbuffer.albedo, fs_in.uv).a;
     float ambient_occlusion = texture(u_gbuffer.ssao, fs_in.uv).r;
+    float roughness = texture(u_gbuffer.visual, fs_in.uv).r;
+    float metalness = texture(u_gbuffer.visual, fs_in.uv).g;
+    float ambient_intensity = texture(u_gbuffer.visual, fs_in.uv).b;
 
     vec3 sun_direction = normalize(u_sun.direction);
     vec3 lamp_ray = u_lamp.position - position;
     vec3 lamp_direction = normalize(lamp_ray);
     vec3 camera_ray = u_camera.position - position;
     vec3 camera_direction = normalize(camera_ray);
+    vec3 lamp_halfway_direction = normalize(camera_direction + lamp_direction);
+    vec3 sun_halfway_direction = normalize(camera_direction + sun_direction);
 
     float sun_shadow = calc_sun_shadow(
         u_sun.depth_map, position, camera_ray, u_sun.space, u_sun.far_plane
@@ -152,13 +224,33 @@ void main() {
         u_lamp.depth_map, position, camera_ray, lamp_ray, u_lamp.far_plane
     );
 
-    vec3 result_light =
-    calc_blin_phong(camera_direction, sun_direction, normal, u_sun.light, sun_shadow, specular_intensity, ambient_occlusion) +
-    calc_blin_phong(camera_direction, lamp_direction, normal, u_lamp.light, lamp_shadow, specular_intensity, ambient_occlusion);
+    vec3 lamp_radiance = calculate_point_light_radiance(lamp_ray, u_lamp.light);
+    vec3 sun_radiance = u_sun.light;
 
-    vec3 hdr_color = result_light * color;
+    float NdotV = max(dot(normal, camera_direction), 0.0);
 
-    float brightness = dot(hdr_color, vec3(0.2126, 0.7152, 0.0722));
+    vec3 hdr_color 
+    =  calculate_light(
+        NdotV,
+        max(dot(normal, lamp_direction), 0.0),
+        max(dot(normal, lamp_halfway_direction), 0.0),
+        max(dot(lamp_halfway_direction, camera_direction), 0.0),
+        lamp_radiance,
+        color, roughness, metalness,
+        ambient_occlusion, vec3(ambient_intensity),
+        lamp_shadow
+        )
+    + calculate_light(
+        NdotV,
+        max(dot(normal, sun_direction), 0.0),
+        max(dot(normal, sun_halfway_direction), 0.0),
+        max(dot(sun_halfway_direction, camera_direction), 0.0),
+        sun_radiance,
+        color, roughness, metalness,
+        ambient_occlusion, vec3(ambient_intensity),
+        sun_shadow
+    );
+
     o_light = hdr_color;
-    o_bright = hdr_color * clamp(brightness / u_brightness_border - 0.5, 0.0, 1.0);
+    o_bright = get_brightness(hdr_color, u_brightness_border);
 }
