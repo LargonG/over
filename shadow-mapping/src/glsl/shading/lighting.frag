@@ -131,11 +131,18 @@ float calc_lamp_shadow(
 // And the last one - to ratio of reflected light
 
 float trowbridge_reitz_ggx(float NdotH, float roughness) {
-    float a = roughness * roughness;
+    const float eps = 0.0001;
+    const float bias = pow(eps, 3.0);
+    float a = max(roughness * roughness, eps);
+
     float a2 = a * a;
-    
-    float denom = PI * pow(pow(NdotH, 2.0) * (a2 - 1.0) + 1.0, 2.0);
-    return a2 / denom;
+    float NdotH2 = NdotH * NdotH;
+    float denom = NdotH2 * (a2 - 1.0) + 1.0; // if a2 = 0: 1 * (-1) + 1 = -1 + 1 = 0
+    float denom2 = denom * denom; // = 0
+    float first = a2; 
+    float second = max(PI * denom2, bias);
+
+    return first / second;
 }
 
 float normal_distribution_function(float NdotH, float roughness) {
@@ -161,14 +168,13 @@ vec3 calculate_point_light_radiance(
 ) {
     float dist = length(light_ray);
     float attenuation = 1.0 / (dist);
-    return light_color / attenuation;
+    return light_color * attenuation;
 }
 
 vec3 calculate_light(
     float NdotV, float NdotL, float NdotH, float HdotV,
     vec3 radiance,
     vec3 surface_color, float roughness, float metalness,
-    float ambient_occlusion, vec3 ambient_intensity,
     float shadow
 ) {
     vec3 F0 = mix(vec3(0.04), surface_color, metalness);
@@ -180,10 +186,16 @@ vec3 calculate_light(
     float D = normal_distribution_function(NdotH, roughness);
     float G = geometry_function(NdotV, NdotL, roughness);
 
-    vec3 ambient = ambient_intensity * ambient_occlusion * surface_color * radiance;
-    vec3 fr = kD * surface_color / PI + F * D * G / (4.0 * NdotV * NdotL + 0.0001);
+    vec3 fr = kD * surface_color / PI + (F * D * G) / (4.0 * NdotV * NdotL + 0.01);
 
-    return ambient + (1.0 - shadow) * fr * radiance * NdotL;
+    return (1.0 - shadow) * fr * radiance * NdotL;
+}
+
+vec3 calculate_ambient_light(
+    vec3 surface_color, vec3 ambient_light,
+    float ambient_intensity, float ambient_occlusion
+) {
+    return ambient_intensity * ambient_occlusion * surface_color * ambient_light;
 }
 
 vec3 get_brightness(vec3 hdr_color, float border) {
@@ -209,6 +221,14 @@ void main() {
     float metalness = texture(u_gbuffer.visual, fs_in.uv).g;
     float ambient_intensity = texture(u_gbuffer.visual, fs_in.uv).b;
 
+    const float eps = 0.0001;
+    if (length(normal) < eps) {
+        o_light = color;
+        o_bright = get_brightness(color, u_brightness_border);
+        return;
+    }
+    normal = normalize(normal);
+
     vec3 sun_direction = normalize(u_sun.direction);
     vec3 lamp_ray = u_lamp.position - position;
     vec3 lamp_direction = normalize(lamp_ray);
@@ -228,27 +248,28 @@ void main() {
     vec3 sun_radiance = u_sun.light;
 
     float NdotV = max(dot(normal, camera_direction), 0.0);
+    float lamp_NdotL = max(dot(normal, lamp_direction), 0.0);
+    float lamp_NdotH = max(dot(normal, lamp_halfway_direction), 0.0);
+    float lamp_HdotV = max(dot(lamp_halfway_direction, camera_direction), 0.0);
+
+    float sun_NdotL = max(dot(normal, sun_direction), 0.0);
+    float sun_NdotH = max(dot(normal, sun_halfway_direction), 0.0);
+    float sun_HdotV = max(dot(sun_halfway_direction, camera_direction), 0.0);
 
     vec3 hdr_color 
     =  calculate_light(
-        NdotV,
-        max(dot(normal, lamp_direction), 0.0),
-        max(dot(normal, lamp_halfway_direction), 0.0),
-        max(dot(lamp_halfway_direction, camera_direction), 0.0),
+        NdotV, lamp_NdotL, lamp_NdotH, lamp_HdotV,
         lamp_radiance,
         color, roughness, metalness,
-        ambient_occlusion, vec3(ambient_intensity),
         lamp_shadow
         )
     + calculate_light(
-        NdotV,
-        max(dot(normal, sun_direction), 0.0),
-        max(dot(normal, sun_halfway_direction), 0.0),
-        max(dot(sun_halfway_direction, camera_direction), 0.0),
+        NdotV, sun_NdotL, sun_NdotH, sun_HdotV,
         sun_radiance,
         color, roughness, metalness,
-        ambient_occlusion, vec3(ambient_intensity),
         sun_shadow
+    ) + calculate_ambient_light(
+        color, u_sun.light, ambient_intensity, ambient_occlusion
     );
 
     o_light = hdr_color;

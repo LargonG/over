@@ -32,6 +32,7 @@ struct TextureMaterial {
     gpu::Texture2D diffuse_map;
     gpu::Texture2D normal_map;
     gpu::Texture2D displacement_map;
+    gpu::Texture2D roughness_map;
 };
 
 struct Vertex {

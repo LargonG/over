@@ -126,6 +126,7 @@ ShadowScene::ShadowScene(owlet::gl::Context* gl)
           .diffuse_map = gpu::Texture2D(gl),
           .normal_map = gpu::Texture2D(gl),
           .displacement_map = gpu::Texture2D(gl),
+          .roughness_map = gpu::Texture2D(gl),
       }),
       // sunlight
       m_cube({
@@ -224,6 +225,7 @@ void ShadowScene::Load() {
         auto diffuse_map_texture = ReadImage(current_path() / "resources" / "diffuse_map_3.jpg");
         auto normal_map_texture = ReadImage(current_path() / "resources" / "normal_map_3.jpg");
         auto displacement_map_texture = ReadImage(current_path() / "resources" / "displacement_map_3.jpg");
+        auto roughness_map_texture = ReadImage(current_path() / "resources" / "roughness_map_3.jpg");
 
         m_brick
             .diffuse_map    //
@@ -264,6 +266,19 @@ void ShadowScene::Load() {
                    GL_RED,                                                               //
                    GL_UNSIGNED_BYTE,                                                     //
                    displacement_map_texture.data.data()                                  //
+            );
+
+        m_brick
+            .roughness_map    //
+            .Alloc(GL_RGB32F, {roughness_map_texture.width, roughness_map_texture.height})
+            .Filter(gpu::TextureMinFilter::Linear2, gpu::TextureMagFilter::Linear)
+            .Wrap(gpu::TextureWrap::ToEdge, gpu::TextureWrap::ToEdge)
+            .Write(0,                                                              //
+                   {0, 0},                                                         //
+                   {roughness_map_texture.width, roughness_map_texture.height},    //
+                   GL_RED,                                                         //
+                   GL_UNSIGNED_BYTE,                                               //
+                   roughness_map_texture.data.data()                               //
             );
     }
 
@@ -477,7 +492,7 @@ void ShadowScene::Load() {
             .Wrap(gpu::TextureWrap::ToEdge, gpu::TextureWrap::ToEdge);
 
         self.visuals.Alloc(GL_RGB16F, window_size)
-            .Filter(gpu::TextureMinFilter::Near2, gpu::TextureMagFilter::Near)
+            .Filter(gpu::TextureMinFilter::Near, gpu::TextureMagFilter::Near)
             .Wrap(gpu::TextureWrap::ToEdge, gpu::TextureWrap::ToEdge);
 
         self.depth.Alloc(GL_DEPTH_COMPONENT24, window_size);
@@ -608,7 +623,6 @@ void ShadowScene::Update(float dt) {
         mat    //
             .UpdateUniform("u_mvp.model", m_plane.transform.Matrix(m_settings))
             .UpdateUniform("u_material.is_active", 1)
-            .UpdateUniform("u_material.roughness", 0.4f)
             .UpdateUniform("u_material.metalness", 0.3f);
         m_cube.self.Bind();
         m_plane.self.Bind();
@@ -697,12 +711,14 @@ void ShadowScene::Update(float dt) {
             .UpdateSampler("u_material.diffuse_map", 0)
             .UpdateSampler("u_material.normal_map", 1)
             .UpdateSampler("u_material.displacement_map", 2)
+            .UpdateSampler("u_material.roughness_map", 3)
             .UpdateUniform("u_material.max_height", 0.05f)
             .UpdateUniform("u_camera.position", m_main_camera.GetTransform().position);
 
         m_brick.diffuse_map.AttachUniform(0);
         m_brick.normal_map.AttachUniform(1);
         m_brick.displacement_map.AttachUniform(2);
+        m_brick.roughness_map.AttachUniform(3);
 
         m_state.Begin(nullptr);
         draw(material);
@@ -786,7 +802,7 @@ void ShadowScene::Update(float dt) {
             .UpdateUniform("u_sun.far_plane", m_sun.camera.clip.y)
 
             .UpdateSamplerCube("u_lamp.depth_map", 6)
-            .UpdateUniform("u_lamp.light", glm::vec3(0.0, 0.2, 1.0) * 20.0f)
+            .UpdateUniform("u_lamp.light", glm::vec3(0.0, 0.2, 1.0) * 50.0f)
             .UpdateUniform("u_lamp.position", point_light.position)
             .UpdateUniform("u_lamp.far_plane", point_light.far_plane)
 
