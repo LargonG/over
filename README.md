@@ -14,20 +14,28 @@ _`C++20`; `OpenGL 4.6`; `glad2`._
 
 Rendering 'engine', OOP wrapper over multi-context OpenGL DSA model.
 
-### Shadow mapping
+### PBR pipeline (named as `shadow-mapping`)
 
-Depth-based shadow mapping of:
-- Directional light (via texture 2D)
-- Point light (via cube map)
+#### PBR
+- roughness & metalness params
+- Normal Distribution Function - Trowbridge-Reitz GGX
+- Geometry Function - Schlick GGX
+- Fresnel equation
 
-And other:
+#### _Other algorithms_:
 - Deferred shading
-- Normal mapping
-- Parallax mapping
-- Bloom effect
+- Normal & Parallax mapping
 - SSAO
+- Bloom effect
+- Depth-based shadow maps
+- Directional & Point light on scene
 
+#### Without PBR
 <img width="1753" height="937" alt="image" src="https://github.com/user-attachments/assets/54490851-6c98-4890-8093-d0ad215a873b" />
+
+#### With PBR
+<img width="1552" height="956" alt="изображение" src="https://github.com/user-attachments/assets/96f2ba85-8f28-43e3-877c-d8204a053ebd" />
+
 
 ## Over core/engine
 _`C++17`, `OpenGL 3.0`, `glad`_
