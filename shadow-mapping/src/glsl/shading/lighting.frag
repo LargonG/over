@@ -150,7 +150,7 @@ float normal_distribution_function(float NdotH, float roughness) {
 }
 
 float schlick_ggx(float NdotV, float roughness) {
-    float k = pow(roughness + 1.0, 2) / 8.0;
+    float k = pow(roughness + 1.0, 2.0) / 8.0;
 
     return NdotV / (NdotV * (1.0 - k) + k);
 }
