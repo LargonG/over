@@ -257,7 +257,7 @@ void ShadowScene::Load() {
 
         m_brick
             .displacement_map    //
-            .Alloc(GL_RGB32F, {displacement_map_texture.width, displacement_map_texture.height}, 3)
+            .Alloc(GL_RGB32F, {displacement_map_texture.width, displacement_map_texture.height})
             .Filter(gpu::TextureMinFilter::Linear2, gpu::TextureMagFilter::Linear)
             .Wrap(gpu::TextureWrap::ToEdge, gpu::TextureWrap::ToEdge)
             .Write(0,                                                                    //
@@ -266,8 +266,7 @@ void ShadowScene::Load() {
                    GL_RED,                                                               //
                    GL_UNSIGNED_BYTE,                                                     //
                    displacement_map_texture.data.data()                                  //
-                   )
-            .Bake();
+            );
 
         m_brick
             .roughness_map    //

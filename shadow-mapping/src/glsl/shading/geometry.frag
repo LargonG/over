@@ -43,13 +43,17 @@ vec3 parallax_mapping(
     float current_actual_height = 1.0;
 
     for (int i = 0; i < samples; i++) {
-        current_delta += ray * t;
+        float step_scale = min(abs(samples - i), 1.0);
+        current_delta += ray * t * step_scale;
         current_actual_height = texture(height_map, uv + current_delta.xy).r;
 
         if (current_actual_height > 1.0 + current_delta.z) {
-            current_delta += -ray * t;
-            ray *= t;
-            t = 1.0 / (samples - i); 
+            current_delta += -ray * t * step_scale;
+
+            if (i + 1 < samples) {
+                ray *= t;
+                t = 1.0 / (samples - i);
+            } 
         }
     }
     
