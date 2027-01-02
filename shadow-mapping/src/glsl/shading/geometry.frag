@@ -21,51 +21,51 @@ uniform struct MVP {
     mat4 model;
 } u_mvp;
 
-vec2 parallax_mapping(
+vec3 parallax_mapping(
     in sampler2D height_map,
     in vec2 uv,
-    in vec3 fragment_position,
-    in vec3 camera_position,
-    in float max_height
+    in vec3 camera_ray,
+    in float height_scale
 ) {
-    const float min_samples = 8;
-    const float max_samples = 48;
+    const float min_samples = 4.0;
+    const float max_samples = 40.0;
 
-    vec3 camera_direction = normalize(camera_position - fragment_position);
-    float samples = mix(max_samples, min_samples, abs(dot(vec3(0.0, 0.0, 1.0), camera_direction)));
-    
-    vec3 end_position = fragment_position - camera_direction / max(camera_direction.z, 0.001) * max_height;
-    vec3 ray = end_position - fragment_position;
+    float samples = mix(max_samples, min_samples, abs(dot(vec3(0.0, 0.0, 1.0), normalize(camera_ray))));
 
-    vec2 current_uv = uv;
-    float current_uv_height = texture(height_map, current_uv).r;
-    float current_height = 1.0;
+    vec3 ray = normalize(-camera_ray);
+
+    ray = ray / max(abs(ray.z), 0.0001) * height_scale;
+    ray.z /= height_scale;
 
     float t = 1.0 / samples;
-    vec2 delta = ray.xy * t;
-    float dh = -t;
 
-    for (float i = 0; i <= samples; i++) {
-        current_uv += delta;
-        current_height += dh;
-        current_uv_height = texture(height_map, current_uv).r;
-        if (current_height < current_uv_height) {
-            break;
+    vec3 current_delta = vec3(0.0);
+    float current_actual_height = 1.0;
+
+    for (int i = 0; i < samples; i++) {
+        current_delta += ray * t;
+        current_actual_height = texture(height_map, uv + current_delta.xy).r;
+
+        if (current_actual_height > 1.0 + current_delta.z) {
+            current_delta += -ray * t;
+            ray *= t;
+            t = 1.0 / (samples - i); 
         }
     }
+    
+    current_actual_height = texture(height_map, uv + current_delta.xy).r;
 
-    vec2 previous_uv = current_uv - delta;
-    float previous_height = current_height - dh;
-    float previous_uv_height = texture(height_map, previous_uv).r;
+    vec3 next_delta = current_delta + ray * t;
+    float next_actual_height = texture(height_map, uv + next_delta.xy).r;
 
-    float after_height = current_uv_height - current_height;
-    float before_height = previous_height - previous_uv_height;
+    float next_height_dx = abs(next_actual_height - (1.0 + next_delta.z));
+    float current_height_dx = abs((1.0 + current_delta.z) - current_actual_height);
 
-    float w = after_height / (after_height + before_height);
+    float w = next_height_dx / max(next_height_dx + current_height_dx, 0.001);
 
-    vec2 result_uv = previous_uv * w + current_uv * (1.0 - w);
+    vec3 result_delta = current_delta * w + next_delta * (1.0 - w);
 
-    return result_uv;
+    return vec3(result_delta.xy, result_delta.z * height_scale);
 }
 
 mat3 normalize_tbn(mat3 tbn) {
@@ -103,16 +103,14 @@ void main() {
     float roughness = u_material.roughness;
 
     if (u_material.is_active > 0) {
-        uv = parallax_mapping(
-                u_material.displacement_map,
-                fs_in.uv, itbn * fs_in.position,
-                itbn * u_camera.position,
-                u_material.max_height
-            );
-        offset = vec3(
-                uv - fs_in.uv,
-                (texture(u_material.displacement_map, uv).r - 1.0) * u_material.max_height
-            );
+        vec3 camera_ray = itbn * (u_camera.position - fs_in.position);
+        offset = parallax_mapping(
+            u_material.displacement_map,
+            fs_in.uv,
+            camera_ray,
+            u_material.max_height
+        );
+        uv += offset.xy;
 
         normal = texture(u_material.normal_map, uv).rgb * 2.0 - 1.0;
         color = pow(texture(u_material.diffuse_map, uv).rgb, vec3(2.2));

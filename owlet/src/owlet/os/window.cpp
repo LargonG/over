@@ -21,7 +21,6 @@ Window::Window(const Settings settings) : m_gl_version(settings.gl), m_self(null
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
     glfwWindowHint(GLFW_SAMPLES, settings.samples);
-    glfwSwapInterval(settings.swap_interval);
 
     glfwSetErrorCallback(settings.error_callback);
 
@@ -95,6 +94,9 @@ void Window::Resize(int32 width, int32 height) {
 void Window::Reposition(int32 x, int32 y) {
     glfwSetWindowPos(m_self, static_cast<int>(x), static_cast<int>(y));
 }
+void Window::SetSwapInterval(int32 interval) {
+    glfwSwapInterval(interval);
+}
 
 void Window::CreateContext(gl::Settings&& settings) {
     SetCurrent();
@@ -108,7 +110,7 @@ void Window::CreateContext(gl::Settings&& settings) {
 
     debug::Require(
         m_gl_version.value().major < actual_version_major ||
-            m_gl_version.value().major == actual_version_major && m_gl_version.value().minor <= actual_version_minor,
+            (m_gl_version.value().major == actual_version_major && m_gl_version.value().minor <= actual_version_minor),
         "Owlet support OpenGL 4.6 or greater");
 
     m_gl->m_allocators = std::move(settings);

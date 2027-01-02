@@ -37,6 +37,8 @@ App::App() : owlet::utils::DefaultApp() {
             .default_program_allocator = std::make_unique<owlet::gl::SimpleProgramAllocator>(),
         });
 
+    MainWindow().SetSwapInterval(0);
+
     Scenes().Add(std::make_unique<ShadowScene>(MainWindow().GL()));
 }
 

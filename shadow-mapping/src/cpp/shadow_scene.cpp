@@ -257,7 +257,7 @@ void ShadowScene::Load() {
 
         m_brick
             .displacement_map    //
-            .Alloc(GL_RGB32F, {displacement_map_texture.width, displacement_map_texture.height})
+            .Alloc(GL_RGB32F, {displacement_map_texture.width, displacement_map_texture.height}, 3)
             .Filter(gpu::TextureMinFilter::Linear2, gpu::TextureMagFilter::Linear)
             .Wrap(gpu::TextureWrap::ToEdge, gpu::TextureWrap::ToEdge)
             .Write(0,                                                                    //
@@ -266,7 +266,8 @@ void ShadowScene::Load() {
                    GL_RED,                                                               //
                    GL_UNSIGNED_BYTE,                                                     //
                    displacement_map_texture.data.data()                                  //
-            );
+                   )
+            .Bake();
 
         m_brick
             .roughness_map    //
@@ -712,7 +713,7 @@ void ShadowScene::Update(float dt) {
             .UpdateSampler("u_material.normal_map", 1)
             .UpdateSampler("u_material.displacement_map", 2)
             .UpdateSampler("u_material.roughness_map", 3)
-            .UpdateUniform("u_material.max_height", 0.05f)
+            .UpdateUniform("u_material.max_height", 0.03f)
             .UpdateUniform("u_camera.position", m_main_camera.GetTransform().position);
 
         m_brick.diffuse_map.AttachUniform(0);
@@ -857,6 +858,18 @@ void ShadowScene::Update(float dt) {
                                 nullptr);
         m_screen.rect.Unbind();
     }
+
+    m_time_passed += dt;
+    m_fps++;
+    bool out = false;
+    while (m_time_passed >= 1.0f) {
+        m_time_passed -= 1.0f;
+        out = true;
+    }
+    if (out) {
+        fmt::println("fps: {}", m_fps);
+        m_fps = 0;
+    }
 }
 
 void ShadowScene::OnCursorPositionChanged(float dx, float dy) {
@@ -873,10 +886,7 @@ void ShadowScene::OnInput(int32 key_code, int32 scan_code, int32 action, int32 m
     }
 
     if (key_code == GLFW_KEY_LEFT_SHIFT && action == GLFW_PRESS) {
-        use_ssao = false;
-    }
-    if (key_code == GLFW_KEY_LEFT_SHIFT && action == GLFW_RELEASE) {
-        use_ssao = true;
+        use_ssao = !use_ssao;
     }
 }
 

@@ -26,7 +26,6 @@ struct [[nodiscard]] Window {
         std::string_view title;
 
         int32 samples = 0;
-        int32 swap_interval = 1;
 
         std::optional<gl::Version> gl = {};
 
@@ -66,6 +65,8 @@ struct [[nodiscard]] Window {
     std::tuple<int32, int32> Size();
     void Resize(int32 width, int32 height);
     void Reposition(int32 x, int32 y);
+
+    void SetSwapInterval(int32 interval);
 
   private:
     Window() noexcept;

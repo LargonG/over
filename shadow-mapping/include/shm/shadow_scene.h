@@ -211,5 +211,8 @@ struct ShadowScene : owlet::engine::Scene {
     Accumulator m_accumulator;
 
     bool use_ssao = true;
+
+    float m_time_passed = 0.0f;
+    int32 m_fps = 0;
 };
 }    // namespace shm
